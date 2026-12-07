@@ -1,7 +1,7 @@
 # GanKura
 GanKura is a Hypixel Skyblock Mod focused on Area Mini-bosses. 
 
-> **Note:** The code of this mod is written by AI.
+> **Note:** This mod was created via AI vibe coding. The code has not been reviewed by a human. Use at your own risk — I am not responsible for any damages resulting from the use of this mod.
 
 # Features
 Open the settings screen with `/gankura`. The sections below follow its order and names.
