@@ -72,14 +72,14 @@ public class RareDropScanner {
                 else if (ModConstants.containsIgnoreCase(nameString, "[Lvl 1] Golem")) {
                     if (isTracked(GolemRareDrop.LEGENDARY_GOLEM_PET) && hasColor(customName, ChatFormatting.GOLD)) {
                         LootStats.addLegendaryGolemPet();
-                        MutableComponent itemText = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Golem").withStyle(ChatFormatting.GOLD));
+                        MutableComponent itemText = NotificationUtils.petDropText("LEGENDARY", ChatFormatting.GOLD, "Golem");
                         notifyDrop(client, itemText, GolemRareDrop.LEGENDARY_GOLEM_PET.count(),
                                 ModConfig.Combat.TheEnd.enableDropAlerts);
                         break;
                     }
                     else if (isTracked(GolemRareDrop.EPIC_GOLEM_PET) && hasColor(customName, ChatFormatting.DARK_PURPLE)) {
                         LootStats.addEpicGolemPet();
-                        MutableComponent itemText = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Golem").withStyle(ChatFormatting.DARK_PURPLE));
+                        MutableComponent itemText = NotificationUtils.petDropText("EPIC", ChatFormatting.DARK_PURPLE, "Golem");
                         notifyDrop(client, itemText, GolemRareDrop.EPIC_GOLEM_PET.count(),
                                 ModConfig.Combat.TheEnd.enableDropAlerts);
                         break;
@@ -90,14 +90,14 @@ public class RareDropScanner {
                 else if (ModConstants.containsIgnoreCase(nameString, "[Lvl 1] Ender Dragon")) {
                     if (isTracked(DragonRareDrop.LEGENDARY_DRAGON_PET) && hasColor(customName, ChatFormatting.GOLD)) {
                         LootStats.addLegendaryDragonPet();
-                        MutableComponent dragonText = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Ender Dragon").withStyle(ChatFormatting.GOLD));
+                        MutableComponent dragonText = NotificationUtils.petDropText("LEGENDARY", ChatFormatting.GOLD, "Ender Dragon");
                         notifyDrop(client, dragonText, DragonRareDrop.LEGENDARY_DRAGON_PET.count(),
                                 ModConfig.Combat.TheEnd.enableDragonDropAlerts);
                         break;
                     }
                     else if (isTracked(DragonRareDrop.EPIC_DRAGON_PET) && hasColor(customName, ChatFormatting.DARK_PURPLE)) {
                         LootStats.addEpicDragonPet();
-                        MutableComponent dragonText = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Ender Dragon").withStyle(ChatFormatting.DARK_PURPLE));
+                        MutableComponent dragonText = NotificationUtils.petDropText("EPIC", ChatFormatting.DARK_PURPLE, "Ender Dragon");
                         notifyDrop(client, dragonText, DragonRareDrop.EPIC_DRAGON_PET.count(),
                                 ModConfig.Combat.TheEnd.enableDragonDropAlerts);
                         break;

@@ -104,13 +104,13 @@ public class CrimsonDropHandler {
                 if (isTracked(CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET, killedBoss)
                         && hasColor(customName, ChatFormatting.GOLD)) {
                     CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET.increment();
-                    Component itemName = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Magma Cube").withStyle(ChatFormatting.GOLD));
+                    Component itemName = NotificationUtils.petDropText("LEGENDARY", ChatFormatting.GOLD, "Magma Cube");
                     notifyDrop(client, itemName, CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET.count());
                     return;
                 } else if (isTracked(CrimsonRareDrop.EPIC_MAGMA_CUBE_PET, killedBoss)
                         && hasColor(customName, ChatFormatting.DARK_PURPLE)) {
                     CrimsonRareDrop.EPIC_MAGMA_CUBE_PET.increment();
-                    Component itemName = Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY).append(Component.literal("Magma Cube").withStyle(ChatFormatting.DARK_PURPLE));
+                    Component itemName = NotificationUtils.petDropText("EPIC", ChatFormatting.DARK_PURPLE, "Magma Cube");
                     notifyDrop(client, itemName, CrimsonRareDrop.EPIC_MAGMA_CUBE_PET.count());
                     return;
                 }

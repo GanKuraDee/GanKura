@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,13 +23,18 @@ public class PetHandler {
     // 改行で区切り、HUD側で行ごとに描く
     public static final String MISSING_WIDGET_MESSAGE =
             "§cMissing Pet Widget!\n§c(/widget -> Enable Pet Widget)";
+    // "(1/3) Loadouts" メニュー左側の Active Pet 表示スロット(3行4列目)
+    public static final int LOADOUTS_PET_SLOT = 21;
+
     public static boolean hasScannedTabList = false;
-    private static int widgetCheckTicker = 0;
+    // タブリストから最後に観測したペット表記。
+    // ペットウィジェットの行そのものが変わったときだけ HUD へ反映することで、
+    // クリック/チャット直後の即時反映を古いタブリスト(時刻やPurseの更新等)で巻き戻さないようにする
+    private static String lastTabPetValue = null;
+    private static boolean hasTabPetValue = false;
 
     // [Lvl 100] 等のレベル表記があれば名前と合わせて抽出する(HUDにレベルまで表示するため)
     private static final Pattern AUTOPET_SUMMON = Pattern.compile("Autopet equipped your ((?:\\[Lvl \\d+\\] )?.+?)! VIEW RULE", Pattern.CASE_INSENSITIVE);
-
-    private static final Pattern LEVEL_UP = Pattern.compile("Your (.+?) leveled up to level (\\d+)!", Pattern.CASE_INSENSITIVE);
 
     // Pets メニューの案内文。押した先が本当に着脱になるかは、これで見分ける。
     // "Left-click to summon!" とも "Click to despawn!" とも書かれるので、後ろだけを見る
@@ -40,6 +46,8 @@ public class PetHandler {
 
     public static void reset() {
         hasScannedTabList = false;
+        lastTabPetValue = null;
+        hasTabPetValue = false;
         GameState.Player.activePetName = "§8Scanning...";
     }
 
@@ -62,50 +70,12 @@ public class PetHandler {
         if (autoMatcher.find()) {
             String levelAndName = autoMatcher.group(1).trim();
             setActivePetName(extractPerfectColor(formatted, levelAndName));
-            return;
         }
-
-        // 4. レベルアップ時の判定 (HUD表示中のペットと名前・色が一致する場合のみレベル数値を更新)
-        Matcher levelUpMatcher = LEVEL_UP.matcher(unformatted);
-        if (levelUpMatcher.find()) {
-            String petName = levelUpMatcher.group(1).trim();
-            String newLevel = levelUpMatcher.group(2).trim();
-            updateLevelIfSamePet(formatted, petName, newLevel);
-        }
-    }
-
-    // チャットのレベルアップメッセージに含まれるペット名(色込み)がHUD表示中のペット名と
-    // 完全一致する場合に限り、"[Lvl X]" のレベル数値だけを新しい値に置き換える
-    private static void updateLevelIfSamePet(String chatFormatted, String petName, String newLevel) {
-        String current = GameState.Player.activePetName;
-        if (current == null) return;
-
-        String currentUnformatted = current.replaceAll("§[0-9a-fk-or]", "");
-        int bracketEnd = currentUnformatted.indexOf("] ");
-        if (bracketEnd == -1) return;
-
-        String currentNamePart = currentUnformatted.substring(bracketEnd + 2).trim();
-        String currentNameColored = extractPerfectColor(current, currentNamePart);
-        String chatNameColored = extractPerfectColor(chatFormatted, petName);
-        if (!currentNameColored.equals(chatNameColored)) return;
-
-        GameState.Player.activePetName = current.replaceFirst("\\[Lvl \\d+\\]", "[Lvl " + newLevel + "]");
-        GameState.Player.petLevelUpTime = System.currentTimeMillis();
     }
 
     public static void processTabList(List<String> formattedLines, List<String> unformattedLines, Minecraft client) {
         if (!GameState.Server.isSkyblock()) return;
         if (formattedLines.size() < 20) return; // ロード待ち
-
-        // スキャン完了済みの場合は、エラー状態の時の再確認(1秒に1回)のみ行う
-        if (hasScannedTabList) {
-            if (MISSING_WIDGET_MESSAGE.equals(GameState.Player.activePetName)) {
-                if (widgetCheckTicker++ < 20) return;
-                widgetCheckTicker = 0;
-            } else {
-                return;
-            }
-        }
 
         for (int i = 0; i < unformattedLines.size(); i++) {
             String unformatted = unformattedLines.get(i);
@@ -115,16 +85,27 @@ public class PetHandler {
             int bracketIdx = unformatted.indexOf("[Lvl ");
             if (bracketIdx != -1 && unformatted.indexOf("] ", bracketIdx) != -1) {
                 String levelAndName = unformatted.substring(bracketIdx).trim();
-                setActivePetName(extractPerfectColor(formatted, levelAndName));
+                String tabPet = normalizePetName(extractPerfectColor(formatted, levelAndName));
+                if (!hasTabPetValue || !Objects.equals(lastTabPetValue, tabPet)) {
+                    lastTabPetValue = tabPet;
+                    hasTabPetValue = true;
+                    GameState.Player.activePetName = tabPet;
+                }
                 hasScannedTabList = true;
                 return;
             }
             if (ModConstants.containsIgnoreCase(unformatted, "No pet selected")) {
-                GameState.Player.activePetName = null;
+                if (!hasTabPetValue || lastTabPetValue != null) {
+                    lastTabPetValue = null;
+                    hasTabPetValue = true;
+                    GameState.Player.activePetName = null;
+                }
                 hasScannedTabList = true;
                 return;
             }
         }
+
+        if (hasScannedTabList) return;
 
         if (System.currentTimeMillis() - GameState.Server.lastWorldJoinTime > 5000) {
             GameState.Player.activePetName = MISSING_WIDGET_MESSAGE;
@@ -144,6 +125,35 @@ public class PetHandler {
         List<Component> tooltip = Screen.getTooltipFromItem(Minecraft.getInstance(), stack);
         for (Component line : tooltip) {
             if (tryExtractPetLineFromTooltip(line)) return;
+        }
+    }
+
+    // Loadoutsメニューの Active Pet 表示スロット(スロット21)がサーバーから同期されたときに呼び出される。
+    // クリック時のツールチップ読み取りをすり抜けたケースやクールダウン等で切り替えが通らなかった場合でも、
+    // サーバー側の確定状態へ追従させる
+    public static void onLoadoutsPetSlotSynced(ItemStack stack) {
+        if (!GameState.Server.isSkyblock()) return;
+        if (stack.isEmpty()) return;
+
+        if (tryExtractPetNameAndLevelLine(stack.getHoverName())) return;
+
+        String hoverPlain = stack.getHoverName().getString();
+        if (ModConstants.containsIgnoreCase(hoverPlain, "No Pet")) {
+            GameState.Player.activePetName = null;
+            return;
+        }
+
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore == null) return;
+
+        for (Component line : lore.lines()) {
+            if (tryExtractPetNameAndLevelLine(line)) return;
+            String text = line.getString();
+            if (ModConstants.containsIgnoreCase(text, "No Pet Selected")
+                    || ModConstants.containsIgnoreCase(text, "No Pet Equipped")) {
+                GameState.Player.activePetName = null;
+                return;
+            }
         }
     }
 
@@ -203,6 +213,15 @@ public class PetHandler {
         String afterPet = unformatted.substring(petIdx + "Pet:".length()).trim();
         if (afterPet.isEmpty()) return false;
 
+        if (afterPet.equalsIgnoreCase("None") || ModConstants.containsIgnoreCase(afterPet, "No pet")) {
+            GameState.Player.activePetName = null;
+            return true;
+        }
+        // "Not Set" や "Disabled" のような未設定表記でペット名を上書きしないよう、[Lvl X] を含む行のみ反映する
+        if (!ModConstants.containsIgnoreCase(afterPet, "[Lvl ") || afterPet.indexOf("] ") == -1) {
+            return false;
+        }
+
         setActivePetName(extractPerfectColor(formatted, afterPet));
         return true;
     }
@@ -215,16 +234,19 @@ public class PetHandler {
      * "[Lvl" より前に付いているものは種類を問わず落とす
      */
     private static void setActivePetName(String formatted) {
+        GameState.Player.activePetName = normalizePetName(formatted);
+    }
+
+    private static String normalizePetName(String formatted) {
         String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
         int bracket = unformatted.indexOf("[Lvl ");
 
         if (bracket <= 0) {
-            GameState.Player.activePetName = formatted.trim();
-            return;
+            return formatted.trim();
         }
 
         // 切り出すと色指定も落ちるので、色は元の並びから拾い直す
-        GameState.Player.activePetName = extractPerfectColor(formatted, unformatted.substring(bracket).trim());
+        return extractPerfectColor(formatted, unformatted.substring(bracket).trim());
     }
 
     // 元々の完璧な色抽出ロジック

@@ -51,6 +51,17 @@ public class NotificationUtils {
     private static final String SPARKLE = "a";
 
     /**
+     * ペットのドロップ通知用テキスト。
+     * レアリティ名(太字・レアリティ色) + [Lvl 1] (灰) + ペット名(レアリティ色) の形に組む
+     */
+    public static MutableComponent petDropText(String rarity, ChatFormatting rarityColor, String petName) {
+        return Component.empty()
+                .append(Component.literal(rarity + " ").withStyle(rarityColor, ChatFormatting.BOLD))
+                .append(Component.literal("[Lvl 1] ").withStyle(ChatFormatting.GRAY))
+                .append(Component.literal(petName).withStyle(rarityColor));
+    }
+
+    /**
      * ドロップ通知の副題。
      *
      * アイテム名と通算数を、まとめてちらつく1文字で挟む
