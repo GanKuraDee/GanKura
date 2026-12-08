@@ -1,12 +1,17 @@
 package com.deeply.gankura.util;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 public class NotificationUtils {
 
@@ -49,6 +54,70 @@ public class NotificationUtils {
 
     // ドロップ通知でアイテム名を挟む1文字。中身は見えないので何でもよい
     private static final String SPARKLE = "a";
+
+    // レアドロップタイトルの表示時間(単発時は従来通り 5 + 100 + 20 tick)
+    private static final int DROP_FADE_IN_TICKS = 5;
+    private static final int DROP_STAY_TICKS = 100;
+    private static final int DROP_FADE_OUT_TICKS = 20;
+    private static final int DROP_TOTAL_TICKS = DROP_FADE_IN_TICKS + DROP_STAY_TICKS + DROP_FADE_OUT_TICKS;
+    // 次のレアドロップが待機しているときに切り替えるまでの最短表示時間(2秒)
+    private static final int DROP_MIN_STAY_WHEN_QUEUED_TICKS = 40;
+
+    // 同一ボスから複数ドロップしたときにタイトルを上書きで見落とさないよう順番に表示するキュー
+    private static final Deque<Component> dropSubtitleQueue = new ArrayDeque<>();
+    private static boolean dropTitleActive = false;
+    private static int dropTitleElapsedTicks = 0;
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(NotificationUtils::tickDropAlerts);
+    }
+
+    public static void resetDropAlerts() {
+        dropSubtitleQueue.clear();
+        dropTitleActive = false;
+        dropTitleElapsedTicks = 0;
+    }
+
+    /**
+     * レアドロップのタイトル・音通知をキューへ積む。
+     * 他にレアドロップを表示中でなければ即座に表示し、表示中なら前の表示を 2 秒で切り上げて順に流す
+     */
+    public static void queueDropAlert(Minecraft client, Component itemName, int count) {
+        Component subtitle = dropSubtitle(deepCopy(itemName), count);
+        if (!dropTitleActive) {
+            showDropTitle(client, subtitle);
+            dropTitleActive = true;
+            dropTitleElapsedTicks = 0;
+        } else {
+            dropSubtitleQueue.addLast(subtitle);
+        }
+    }
+
+    private static void tickDropAlerts(Minecraft client) {
+        if (!dropTitleActive) return;
+        if (client.player == null) {
+            resetDropAlerts();
+            return;
+        }
+
+        dropTitleElapsedTicks++;
+        if (!dropSubtitleQueue.isEmpty() && dropTitleElapsedTicks >= DROP_MIN_STAY_WHEN_QUEUED_TICKS) {
+            Component next = dropSubtitleQueue.pollFirst();
+            showDropTitle(client, next);
+            dropTitleElapsedTicks = 0;
+            return;
+        }
+        if (dropTitleElapsedTicks >= DROP_TOTAL_TICKS) {
+            dropTitleActive = false;
+            dropTitleElapsedTicks = 0;
+        }
+    }
+
+    private static void showDropTitle(Minecraft client, Component subtitle) {
+        MutableComponent title = Component.literal("DROP!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+        showTitle(client, title, subtitle, DROP_FADE_IN_TICKS, DROP_STAY_TICKS, DROP_FADE_OUT_TICKS);
+        playSound(client, SoundEvents.PLAYER_LEVELUP, 1.0f, 0.5f);
+    }
 
     /**
      * ペットのドロップ通知用テキスト。

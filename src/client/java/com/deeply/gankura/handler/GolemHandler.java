@@ -4,6 +4,7 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.LootStats;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.scanner.RareDropScanner;
 import com.deeply.gankura.util.NotificationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
@@ -54,7 +55,7 @@ public class GolemHandler {
         if (ModConstants.GOLEM_DOWN_PATTERN.matcher(msg).find()) {
             if (client.level != null) {
                 GameState.Golem.fightEndTime = GameState.Server.estimatedTicks(client.level.getGameTime());
-                GameState.Player.isLootScanning = true; GameState.Player.hasShownDropAlert = false;
+                RareDropScanner.startScan();
             }
             return;
         }

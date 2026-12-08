@@ -9,9 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.AABB;
@@ -19,12 +17,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 public class CrimsonDropHandler {
     private static final Logger LOGGER = LoggerFactory.getLogger("CrimsonDropHandler");
     private static int scanDurationTicks = 0;
     private static final int MAX_SCAN_DURATION = 1200;
+    // 同じボスから複数ドロップしたときに全件拾えるよう、1件目で打ち切らず検出済み UUID で重複を防ぐ
+    private static final int MAX_SEEN_UUIDS = 256;
+    private static final Set<UUID> seenArmorStands = new HashSet<>();
 
     // 撃破メッセージ "{BOSS} DOWN!" の検知に使うボス名。
     // リスポーンタイマーはドロップの設定と無関係に動かす必要があるため、ドロップ一覧とは別に持つ
@@ -36,6 +40,11 @@ public class CrimsonDropHandler {
         ClientTickEvents.END_CLIENT_TICK.register(client -> scan(client));
     }
 
+    public static void reset() {
+        scanDurationTicks = 0;
+        seenArmorStands.clear();
+    }
+
     // Magma Boss は 2 分、その他は 2 分のリスポーンタイマー
     private static final long RESPAWN_MAGMA_BOSS_MS = 2 * 60 * 1000L;
     private static final long RESPAWN_DEFAULT_MS    = 2 * 60 * 1000L;
@@ -45,12 +54,10 @@ public class CrimsonDropHandler {
         for (String boss : BOSS_NAMES) {
             if (unformattedMsg.contains(boss + " DOWN!")) {
                 setRespawnTimer(boss);
-                if (!GameState.CrimsonDrop.isScanning) {
-                    GameState.CrimsonDrop.killedBoss = boss;
-                    GameState.CrimsonDrop.isScanning = true;
-                    GameState.CrimsonDrop.hasShownAlert = false;
-                    scanDurationTicks = 0;
-                }
+                GameState.CrimsonDrop.killedBoss = boss;
+                GameState.CrimsonDrop.isScanning = true;
+                GameState.CrimsonDrop.hasShownAlert = false;
+                scanDurationTicks = 0;
                 return;
             }
         }
@@ -86,14 +93,13 @@ public class CrimsonDropHandler {
             return;
         }
 
-        if (GameState.CrimsonDrop.hasShownAlert) return;
-
         String killedBoss = GameState.CrimsonDrop.killedBoss;
         AABB scanBox = client.player.getBoundingBox().inflate(30.0);
 
         for (Entity entity : client.level.getEntitiesOfClass(ArmorStand.class, scanBox, e -> true)) {
             if (!(entity instanceof ArmorStand armorStand)) continue;
             if (!armorStand.hasCustomName()) continue;
+            if (seenArmorStands.contains(armorStand.getUUID())) continue;
             Component customName = armorStand.getCustomName();
             if (customName == null) continue;
 
@@ -103,16 +109,18 @@ public class CrimsonDropHandler {
             if (nameStr.equals("[Lvl 1] Magma Cube")) {
                 if (isTracked(CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET, killedBoss)
                         && hasColor(customName, ChatFormatting.GOLD)) {
+                    rememberArmorStand(armorStand.getUUID());
                     CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET.increment();
                     Component itemName = NotificationUtils.petDropText("LEGENDARY", ChatFormatting.GOLD, "Magma Cube");
                     notifyDrop(client, itemName, CrimsonRareDrop.LEGENDARY_MAGMA_CUBE_PET.count());
-                    return;
+                    continue;
                 } else if (isTracked(CrimsonRareDrop.EPIC_MAGMA_CUBE_PET, killedBoss)
                         && hasColor(customName, ChatFormatting.DARK_PURPLE)) {
+                    rememberArmorStand(armorStand.getUUID());
                     CrimsonRareDrop.EPIC_MAGMA_CUBE_PET.increment();
                     Component itemName = NotificationUtils.petDropText("EPIC", ChatFormatting.DARK_PURPLE, "Magma Cube");
                     notifyDrop(client, itemName, CrimsonRareDrop.EPIC_MAGMA_CUBE_PET.count());
-                    return;
+                    continue;
                 }
             }
 
@@ -120,12 +128,20 @@ public class CrimsonDropHandler {
             // 長い名前から順に照合する
             for (CrimsonRareDrop drop : nameMatchedDrops(killedBoss)) {
                 if (nameStr.contains(drop.itemName())) {
+                    rememberArmorStand(armorStand.getUUID());
                     drop.increment();
-                    notifyDrop(client, customName, drop.count());
-                    return;
+                    notifyDrop(client, Component.literal(drop.label()), drop.count());
+                    break;
                 }
             }
         }
+    }
+
+    private static void rememberArmorStand(UUID uuid) {
+        if (seenArmorStands.size() >= MAX_SEEN_UUIDS) {
+            seenArmorStands.clear();
+        }
+        seenArmorStands.add(uuid);
     }
 
     // 設定画面のドラッグリストで有効になっていて、かつ撃破したボスのドロップになりうるものだけを返す
@@ -155,14 +171,11 @@ public class CrimsonDropHandler {
 
     private static void notifyDrop(Minecraft client, Component itemName, int count) {
         GameState.CrimsonDrop.hasShownAlert = true;
-        GameState.CrimsonDrop.isScanning = false;
         LOGGER.info("Crimson Drop Detected: " + itemName.getString());
 
         if (!ModConfig.Combat.CrimsonIsle.enableCrimsonDropAlerts) return;
 
-        MutableComponent title = Component.literal("§c§lDROP!");
-        NotificationUtils.showTitle(client, title,
-                NotificationUtils.dropSubtitle(itemName, count), 5, 100, 20);
+        NotificationUtils.queueDropAlert(client, itemName, count);
 
         Component playerName = client.player.getDisplayName();
         MutableComponent chatMsg = Component.empty()
@@ -173,6 +186,5 @@ public class CrimsonDropHandler {
                 // Loot Tracker で数えて何個目か。タイトルの "#2" と同じ数
                 .append(Component.literal(" (#" + count + ")").withStyle(ChatFormatting.GRAY));
         NotificationUtils.sendSystemChat(client, chatMsg);
-        NotificationUtils.playSound(client, SoundEvents.PLAYER_LEVELUP, 1.0f, 0.5f);
     }
 }

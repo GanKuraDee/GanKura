@@ -20,7 +20,9 @@ public enum CrimsonRareDrop {
     FIRE_VEIL_WAND("§5Fire Veil Wand", "Fire Veil Wand", "ASHFANG", () -> LootStats.fireVeilWands, LootStats::addFireVeilWand),
     FIRE_FREEZE_STAFF("§5Fire Freeze Staff", "Fire Freeze Staff", "MAGE OUTLAW", () -> LootStats.fireFreezeStaffs, LootStats::addFireFreezeStaff),
     WAND_OF_STRENGTH("§5Wand of Strength", "Wand of Strength", "MAGE OUTLAW", () -> LootStats.wandsOfStrength, LootStats::addWandOfStrength),
+    COUNTER_STRIKE_V("§aCounter-Strike V", "Counter-Strike V", "MAGE OUTLAW", () -> LootStats.counterStrikeVBooks, LootStats::addCounterStrikeVBook),
     FLAMING_FIST("§5Flaming Fist", "Flaming Fist", "BARBARIAN DUKE X", () -> LootStats.flamingFists, LootStats::addFlamingFist),
+    VICIOUS_III("§fVicious III", "Vicious III", "BARBARIAN DUKE X", () -> LootStats.viciousIiiBooks, LootStats::addViciousIiiBook),
     FIRE_FURY_STAFF("§5Fire Fury Staff", "Fire Fury Staff", "MAGMA BOSS", () -> LootStats.fireFuryStaffs, LootStats::addFireFuryStaff),
     EPIC_MAGMA_CUBE_PET("§7[Lvl 1] §5Magma Cube", null, "MAGMA BOSS", () -> LootStats.epicMagmaCubePets, LootStats::addEpicMagmaCubePet),
     LEGENDARY_MAGMA_CUBE_PET("§7[Lvl 1] §6Magma Cube", null, "MAGMA BOSS", () -> LootStats.legendaryMagmaCubePets, LootStats::addLegendaryMagmaCubePet);

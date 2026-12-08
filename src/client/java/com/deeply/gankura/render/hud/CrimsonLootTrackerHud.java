@@ -10,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class CrimsonLootTrackerHud extends HudElement {
     public CrimsonLootTrackerHud() {
-        super("crimson_loot_tracker", 230, 90, 1.0f, 185, 144,
+        super("crimson_loot_tracker", 230, 90, 1.0f, 185, 168,
                 () -> ModConfig.Combat.CrimsonIsle.showCrimsonLootTrackerHud,
                 () -> GameState.Server.isCrimsonIsle());
     }

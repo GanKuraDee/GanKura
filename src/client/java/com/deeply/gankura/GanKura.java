@@ -84,6 +84,7 @@ public class GanKura implements ClientModInitializer {
         LocationScanner.register();
         TabListScanner.register();
         GolemLocationScanner.register();
+        NotificationUtils.register();
         RareDropScanner.register();
         // AreaScanner(inSanctuary判定)は、同tick内でEntityHealthScannerが古い値を参照して
         // webAreaLoaded/cobwebDetectedが1tick分staleになりHUDがUnknownに一瞬なる不具合を防ぐため、
