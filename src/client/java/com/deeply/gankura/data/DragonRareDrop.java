@@ -8,7 +8,8 @@ import java.util.function.IntSupplier;
  */
 public enum DragonRareDrop {
     EPIC_DRAGON_PET("§7[Lvl 1] §5Ender Dragon", () -> LootStats.epicDragonPets),
-    LEGENDARY_DRAGON_PET("§7[Lvl 1] §6Ender Dragon", () -> LootStats.legendaryDragonPets);
+    LEGENDARY_DRAGON_PET("§7[Lvl 1] §6Ender Dragon", () -> LootStats.legendaryDragonPets),
+    POWER_VII("§5Power VII", () -> LootStats.powerViiBooks);
 
     private final String label;
     private final IntSupplier counter;

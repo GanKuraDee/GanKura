@@ -19,7 +19,7 @@ public class GolemLootTrackerHud extends HudElement {
     private static final int SECTION_INDENT = 4;
 
     public GolemLootTrackerHud() {
-        super("tracker", 230, 50, 1.0f, 150, 114,
+        super("tracker", 230, 50, 1.0f, 150, 126,
                 () -> ModConfig.Combat.TheEnd.showLootTrackerHud || ModConfig.Combat.TheEnd.showGolemDpsTracker,
                 () -> GameState.Server.isTheEnd());
     }

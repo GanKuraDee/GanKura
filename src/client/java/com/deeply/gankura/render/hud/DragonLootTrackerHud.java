@@ -20,7 +20,7 @@ public class DragonLootTrackerHud extends HudElement {
     private static final int SECTION_INDENT = 4;
 
     public DragonLootTrackerHud() {
-        super("dragonTracker", 230, 158, 1.0f, 175, 190,
+        super("dragonTracker", 230, 158, 1.0f, 175, 202,
                 () -> ModConfig.Combat.TheEnd.showDragonTrackerHud || ModConfig.Combat.TheEnd.showDragonDpsTracker,
                 () -> GameState.Server.isTheEnd());
     }

@@ -54,8 +54,9 @@ public final class ModConfig {
      * 設定ファイルの版。項目の置き場所を変えたら上げて、{@link #patch} に前の版からの移し方を足す。
      *   0 → 1: 戦闘まわりの HUD と Low Soulflow Alert を General HUD から Combat へ移した
      *   1 → 2: ブロックのパーティクルを消す2項目を Misc から Mining へ移した
+     *   2 → 3: 新規レアドロップ追加に伴い Tracked Drops の3項目を一度だけ初期値(全項目)へ戻した
      */
-    public static final int CONFIG_VERSION = 2;
+    public static final int CONFIG_VERSION = 3;
 
     /** ResourcefulConfig はキー未割り当てを 0 で表す（MoulConfig の -1 に相当） */
     public static final int KEY_NONE = 0;
@@ -101,6 +102,24 @@ public final class ModConfig {
                 "showSoulflowLowAlert", "soulflowLowThreshold"));
         event.register(1, json -> moveEntries(json, "misc", "mining",
                 "hideBlockBreakParticles", "hideMiningParticles"));
+        event.register(2, ModConfig::resetTrackedDrops);
+    }
+
+    /**
+     * 新規追加したレアドロップを含め、Tracked Drops の3項目を一度だけ初期値(全項目表示)へ戻す。
+     * JSON から該当キーを消すことで ResourcefulConfig に Java 側の初期値を使わせる。
+     * ドロップ個数の保存先(loot_tracker.properties)には一切触れない
+     */
+    private static JsonObject resetTrackedDrops(JsonObject json) {
+        if (!(json.get("combat") instanceof JsonObject combat)) return json;
+        if (combat.get("theEnd") instanceof JsonObject theEnd) {
+            theEnd.remove("trackedGolemDrops");
+            theEnd.remove("trackedDragonDrops");
+        }
+        if (combat.get("crimsonIsle") instanceof JsonObject crimsonIsle) {
+            crimsonIsle.remove("trackedCrimsonDrops");
+        }
+        return json;
     }
 
     /**

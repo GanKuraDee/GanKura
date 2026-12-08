@@ -5,6 +5,7 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.LootStats;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.scanner.RareDropScanner;
 import com.deeply.gankura.util.NotificationUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
@@ -80,7 +81,7 @@ public class DragonHandler {
             GameState.Dragon.eggState = "Respawning"; GameState.Dragon.spawnTargetTime = 0; GameState.Dragon.type = null; GameState.Dragon.eyes = 0;
             if (client.level != null) GameState.Dragon.fightEndTime = GameState.Server.estimatedTicks(client.level.getGameTime());
             GameState.Dragon.lastChatTime = System.currentTimeMillis();
-            GameState.Player.isLootScanning = true; GameState.Player.hasShownDropAlert = false;
+            RareDropScanner.startScan();
             return true;
         }
 

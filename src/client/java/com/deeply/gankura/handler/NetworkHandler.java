@@ -6,6 +6,8 @@ import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.render.EntityHighlightManager;
 import com.deeply.gankura.scanner.BeeNestScanner;
 import com.deeply.gankura.scanner.CorpseScanner;
+import com.deeply.gankura.scanner.RareDropScanner;
+import com.deeply.gankura.util.NotificationUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -35,6 +37,10 @@ public class NetworkHandler {
             PestVacuumHandler.reset();
             // ポータル誘導はロビー移動で消すが、30秒クールダウンはワープをまたいで残す
             MineshaftHandler.onWorldJoin();
+            // ワールド切り替え時にレアドロップ検出済みID・タイトルキューをリセットする
+            RareDropScanner.reset();
+            CrimsonDropHandler.reset();
+            NotificationUtils.resetDropAlerts();
             // 保存されていたSkyblock Equipmentを、レジストリアクセスが手に入ったこのタイミングで復元する
             EquipmentState.hydrate(handler.registryAccess());
         });

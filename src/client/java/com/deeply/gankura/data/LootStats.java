@@ -48,6 +48,7 @@ public class LootStats {
     public static int epicGolemPets = 0;
     public static int legendaryGolemPets = 0;
     public static int tierBoostCores = 0;
+    public static int protectionViiBooks = 0;
 
     // End Stone Protector の DPS 記録 (戦闘数・合計DPS・最大DPS)
     public static int golemFights = 0;
@@ -57,6 +58,7 @@ public class LootStats {
     // ★追加: ドラゴンペットの取得数
     public static int epicDragonPets = 0;
     public static int legendaryDragonPets = 0;
+    public static int powerViiBooks = 0;
 
     // Dragon の DPS 記録 (全体 + 種類別)
     public static int dragonFights = 0;
@@ -78,7 +80,9 @@ public class LootStats {
     public static int fireVeilWands = 0;
     public static int fireFreezeStaffs = 0;
     public static int wandsOfStrength = 0;
+    public static int counterStrikeVBooks = 0;
     public static int flamingFists = 0;
+    public static int viciousIiiBooks = 0;
     public static int fireFuryStaffs = 0;
     public static int epicMagmaCubePets = 0;
     public static int legendaryMagmaCubePets = 0;
@@ -98,6 +102,7 @@ public class LootStats {
             try { epicGolemPets = Integer.parseInt(properties.getProperty("epicGolemPets", "0")); } catch (NumberFormatException e) { epicGolemPets = 0; }
             try { legendaryGolemPets = Integer.parseInt(properties.getProperty("legendaryGolemPets", "0")); } catch (NumberFormatException e) { legendaryGolemPets = 0; }
             try { tierBoostCores = Integer.parseInt(properties.getProperty("tierBoostCores", "0")); } catch (NumberFormatException e) { tierBoostCores = 0; }
+            try { protectionViiBooks = Integer.parseInt(properties.getProperty("protectionViiBooks", "0")); } catch (NumberFormatException e) { protectionViiBooks = 0; }
 
             golemFights = parseNonNegativeInt(properties.getProperty("golemFights"));
             golemTotalDps = parseNonNegativeDouble(properties.getProperty("golemTotalDps"));
@@ -106,6 +111,7 @@ public class LootStats {
             // ★追加: ドラゴンペットの読み込み
             try { epicDragonPets = Integer.parseInt(properties.getProperty("epicDragonPets", "0")); } catch (NumberFormatException e) { epicDragonPets = 0; }
             try { legendaryDragonPets = Integer.parseInt(properties.getProperty("legendaryDragonPets", "0")); } catch (NumberFormatException e) { legendaryDragonPets = 0; }
+            try { powerViiBooks = Integer.parseInt(properties.getProperty("powerViiBooks", "0")); } catch (NumberFormatException e) { powerViiBooks = 0; }
 
             dragonFights = parseNonNegativeInt(properties.getProperty("dragonFights"));
             dragonTotalDps = parseNonNegativeDouble(properties.getProperty("dragonTotalDps"));
@@ -125,7 +131,9 @@ public class LootStats {
             try { fireVeilWands = Integer.parseInt(properties.getProperty("fireVeilWands", "0")); } catch (NumberFormatException e) { fireVeilWands = 0; }
             try { fireFreezeStaffs = Integer.parseInt(properties.getProperty("fireFreezeStaffs", "0")); } catch (NumberFormatException e) { fireFreezeStaffs = 0; }
             try { wandsOfStrength = Integer.parseInt(properties.getProperty("wandsOfStrength", "0")); } catch (NumberFormatException e) { wandsOfStrength = 0; }
+            try { counterStrikeVBooks = Integer.parseInt(properties.getProperty("counterStrikeVBooks", "0")); } catch (NumberFormatException e) { counterStrikeVBooks = 0; }
             try { flamingFists = Integer.parseInt(properties.getProperty("flamingFists", "0")); } catch (NumberFormatException e) { flamingFists = 0; }
+            try { viciousIiiBooks = Integer.parseInt(properties.getProperty("viciousIiiBooks", "0")); } catch (NumberFormatException e) { viciousIiiBooks = 0; }
             try { fireFuryStaffs = Integer.parseInt(properties.getProperty("fireFuryStaffs", "0")); } catch (NumberFormatException e) { fireFuryStaffs = 0; }
             try { epicMagmaCubePets = Integer.parseInt(properties.getProperty("epicMagmaCubePets", "0")); } catch (NumberFormatException e) { epicMagmaCubePets = 0; }
             try { legendaryMagmaCubePets = Integer.parseInt(properties.getProperty("legendaryMagmaCubePets", "0")); } catch (NumberFormatException e) { legendaryMagmaCubePets = 0; }
@@ -147,6 +155,7 @@ public class LootStats {
         properties.setProperty("epicGolemPets", String.valueOf(epicGolemPets));
         properties.setProperty("legendaryGolemPets", String.valueOf(legendaryGolemPets));
         properties.setProperty("tierBoostCores", String.valueOf(tierBoostCores));
+        properties.setProperty("protectionViiBooks", String.valueOf(protectionViiBooks));
         properties.setProperty("golemFights", String.valueOf(golemFights));
         properties.setProperty("golemTotalDps", String.valueOf(golemTotalDps));
         properties.setProperty("golemMaxDps", String.valueOf(golemMaxDps));
@@ -154,6 +163,7 @@ public class LootStats {
         // ★追加: ドラゴンペットの保存
         properties.setProperty("epicDragonPets", String.valueOf(epicDragonPets));
         properties.setProperty("legendaryDragonPets", String.valueOf(legendaryDragonPets));
+        properties.setProperty("powerViiBooks", String.valueOf(powerViiBooks));
         properties.setProperty("dragonFights", String.valueOf(dragonFights));
         properties.setProperty("dragonTotalDps", String.valueOf(dragonTotalDps));
         properties.setProperty("dragonMaxDps", String.valueOf(dragonMaxDps));
@@ -172,7 +182,9 @@ public class LootStats {
         properties.setProperty("fireVeilWands", String.valueOf(fireVeilWands));
         properties.setProperty("fireFreezeStaffs", String.valueOf(fireFreezeStaffs));
         properties.setProperty("wandsOfStrength", String.valueOf(wandsOfStrength));
+        properties.setProperty("counterStrikeVBooks", String.valueOf(counterStrikeVBooks));
         properties.setProperty("flamingFists", String.valueOf(flamingFists));
+        properties.setProperty("viciousIiiBooks", String.valueOf(viciousIiiBooks));
         properties.setProperty("fireFuryStaffs", String.valueOf(fireFuryStaffs));
         properties.setProperty("epicMagmaCubePets", String.valueOf(epicMagmaCubePets));
         properties.setProperty("legendaryMagmaCubePets", String.valueOf(legendaryMagmaCubePets));
@@ -199,6 +211,11 @@ public class LootStats {
         save();
     }
 
+    public static void addProtectionViiBook() {
+        protectionViiBooks++;
+        save();
+    }
+
     // ★追加: ドラゴンペット追加用メソッド
     public static void addEpicDragonPet() {
         epicDragonPets++;
@@ -207,6 +224,11 @@ public class LootStats {
 
     public static void addLegendaryDragonPet() {
         legendaryDragonPets++;
+        save();
+    }
+
+    public static void addPowerViiBook() {
+        powerViiBooks++;
         save();
     }
 
@@ -302,7 +324,9 @@ public class LootStats {
     public static void addFireVeilWand()           { fireVeilWands++;           save(); }
     public static void addFireFreezeStaff()        { fireFreezeStaffs++;        save(); }
     public static void addWandOfStrength()         { wandsOfStrength++;         save(); }
+    public static void addCounterStrikeVBook()     { counterStrikeVBooks++;     save(); }
     public static void addFlamingFist()            { flamingFists++;            save(); }
+    public static void addViciousIiiBook()         { viciousIiiBooks++;         save(); }
     public static void addFireFuryStaff()          { fireFuryStaffs++;          save(); }
     public static void addEpicMagmaCubePet()       { epicMagmaCubePets++;       save(); }
     public static void addLegendaryMagmaCubePet()  { legendaryMagmaCubePets++;  save(); }

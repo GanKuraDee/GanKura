@@ -11,7 +11,8 @@ import java.util.function.IntSupplier;
 public enum GolemRareDrop {
     EPIC_GOLEM_PET("§7[Lvl 1] §5Golem", () -> LootStats.epicGolemPets),
     LEGENDARY_GOLEM_PET("§7[Lvl 1] §6Golem", () -> LootStats.legendaryGolemPets),
-    TIER_BOOST_CORE("§6Tier Boost Core", () -> LootStats.tierBoostCores);
+    TIER_BOOST_CORE("§6Tier Boost Core", () -> LootStats.tierBoostCores),
+    PROTECTION_VII("§5Protection VII", () -> LootStats.protectionViiBooks);
 
     private final String label;
     private final IntSupplier counter;
