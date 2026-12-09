@@ -27,6 +27,7 @@ public class DragonHandler {
 
     // 落とし物ごとに要る Loot Quality
     private static final int LQ_DRAGON_LEGENDARY = 450;
+    private static final int LQ_POWER_VII = 450;
     private static final int LQ_DRAGON_EPIC = 449;
 
     public static boolean handleMessage(String msg, Minecraft client) {
@@ -220,7 +221,7 @@ public class DragonHandler {
                 }
                 if (ModConfig.Combat.TheEnd.showDragonLootQualityChat) {
                     // 畳んだ中身を開かなくても済むよう、全部に届いたかどうかを値の色で示す
-                    String colour = qualityColour(lq, LQ_DRAGON_LEGENDARY, LQ_DRAGON_EPIC);
+                    String colour = qualityColour(lq, LQ_DRAGON_LEGENDARY, LQ_POWER_VII, LQ_DRAGON_EPIC);
                     MutableComponent msg = Component.literal(
                             String.format("§fYour %s§l%s §eLoot Quality: %s§l§o%d §r", dragonColor, dragonLabel, colour, lq));
 
@@ -228,6 +229,7 @@ public class DragonHandler {
                     MutableComponent hoverText = Component.literal("§e§lDrops\n");
                     hoverText.append(Component.literal(dropLine("§7[Lvl 1] §6Ender Dragon", lq, LQ_DRAGON_LEGENDARY)));
                     hoverText.append(Component.literal("\n" + dropLine("§7[Lvl 1] §5Ender Dragon", lq, LQ_DRAGON_EPIC)));
+                    hoverText.append(Component.literal("\n" + dropLine("§5Power VII", lq, LQ_POWER_VII)));
 
                     msg.append(Component.literal("§e§l§o[HOVER]")
                             .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(hoverText))));

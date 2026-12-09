@@ -29,8 +29,7 @@ public class GolemHandler {
 
     // 落とし物ごとに要る Loot Quality
     private static final int LQ_TIER_BOOST_CORE = 250;
-    private static final int LQ_GOLEM_LEGENDARY = 235;
-    private static final int LQ_GOLEM_EPIC = 220;
+    private static final int LQ_PROTECTION_VII = 240;
 
     public static void handleMessage(String msg, Minecraft client) {
         if (ModConstants.GOLEM_SPAWN_PATTERN.matcher(msg).find()) {
@@ -140,15 +139,14 @@ public class GolemHandler {
                 }
                 if (ModConfig.Combat.TheEnd.showLootQualityChat) {
                     // 畳んだ中身を開かなくても済むよう、全部に届いたかどうかを値の色で示す
-                    String colour = qualityColour(lq, LQ_TIER_BOOST_CORE, LQ_GOLEM_LEGENDARY, LQ_GOLEM_EPIC);
+                    String colour = qualityColour(lq, LQ_TIER_BOOST_CORE, LQ_PROTECTION_VII);
                     MutableComponent msg = Component.literal(
                             String.format("§fYour §6§lGolem §eLoot Quality: %s§l§o%d §r", colour, lq));
 
                     // 落とし物の可否は行を分けるとチャットが流れるので、DPS と同じくホバーへ畳む
                     MutableComponent hoverText = Component.literal("§e§lDrops\n");
                     hoverText.append(Component.literal(dropLine("§6Tier Boost Core", lq, LQ_TIER_BOOST_CORE)));
-                    hoverText.append(Component.literal("\n" + dropLine("§7[Lvl 1] §6Golem", lq, LQ_GOLEM_LEGENDARY)));
-                    hoverText.append(Component.literal("\n" + dropLine("§7[Lvl 1] §5Golem", lq, LQ_GOLEM_EPIC)));
+                    hoverText.append(Component.literal("\n" + dropLine("§5Protection VII", lq, LQ_PROTECTION_VII)));
 
                     msg.append(Component.literal("§e§l§o[HOVER]")
                             .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(hoverText))));

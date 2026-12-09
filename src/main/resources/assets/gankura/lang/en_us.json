@@ -159,6 +159,8 @@
   "gankura.config.combat.theEnd.showDragonStatusHud.desc": "Shows status HUD.",
   "gankura.config.combat.theEnd.showDragonTrackerHud": "Show Loot",
   "gankura.config.combat.theEnd.showDragonTrackerHud.desc": "Shows rare drop counts on the tracker HUD.",
+  "gankura.config.combat.theEnd.showGolemArchive": "Show Archive",
+  "gankura.config.combat.theEnd.showGolemArchive.desc": "Shows archived Golem Pet drops recorded before they were removed.",
   "gankura.config.combat.theEnd.showGolemDpsTracker": "Show DPS",
   "gankura.config.combat.theEnd.showGolemDpsTracker.desc": "Shows fight count, max DPS and average DPS on the tracker HUD.",
   "gankura.config.combat.theEnd.showGolemStatusHud": "Status HUD",

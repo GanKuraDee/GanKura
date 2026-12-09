@@ -30,7 +30,7 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - **The End**
     - End Stone Protector
       - Status HUD
-      - Tracker HUD - Show Loot, Show DPS
+      - Tracker HUD - Show Loot, Show Archive, Show DPS
       - Rare Drop Settings - Notification, Tracked Drops
 ![Rare Drop Notification](https://cdn.modrinth.com/data/cached_images/083fb73c0c606473ca634b7548aca070825fc15f.png)
       - World Location Display - Show Text, Show Beacon Beam, Show Tracer

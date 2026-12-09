@@ -13,6 +13,7 @@ import com.teamresourceful.resourcefulconfig.api.annotations.ConfigInfo;
 import com.teamresourceful.resourcefulconfig.api.annotations.ConfigOption;
 import com.teamresourceful.resourcefulconfig.api.loader.Configurator;
 import com.teamresourceful.resourcefulconfig.api.patching.ConfigPatchEvent;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
@@ -55,8 +56,9 @@ public final class ModConfig {
      *   0 → 1: 戦闘まわりの HUD と Low Soulflow Alert を General HUD から Combat へ移した
      *   1 → 2: ブロックのパーティクルを消す2項目を Misc から Mining へ移した
      *   2 → 3: 新規レアドロップ追加に伴い Tracked Drops の3項目を一度だけ初期値(全項目)へ戻した
+     *   3 → 4: ドロップから廃止された Golem Pet を trackedGolemDrops から取り除く
      */
-    public static final int CONFIG_VERSION = 3;
+    public static final int CONFIG_VERSION = 4;
 
     /** ResourcefulConfig はキー未割り当てを 0 で表す（MoulConfig の -1 に相当） */
     public static final int KEY_NONE = 0;
@@ -103,6 +105,25 @@ public final class ModConfig {
         event.register(1, json -> moveEntries(json, "misc", "mining",
                 "hideBlockBreakParticles", "hideMiningParticles"));
         event.register(2, ModConfig::resetTrackedDrops);
+        event.register(3, ModConfig::removeArchivedGolemPets);
+    }
+
+    /** 廃止された Golem Pet の列挙値を旧設定の trackedGolemDrops から取り除く */
+    private static JsonObject removeArchivedGolemPets(JsonObject json) {
+        if (!(json.get("combat") instanceof JsonObject combat)) return json;
+        if (!(combat.get("theEnd") instanceof JsonObject theEnd)) return json;
+        if (!(theEnd.get("trackedGolemDrops") instanceof JsonArray drops)) return json;
+
+        JsonArray filtered = new JsonArray();
+        for (JsonElement element : drops) {
+            if (element.isJsonPrimitive()) {
+                String value = element.getAsString();
+                if ("EPIC_GOLEM_PET".equals(value) || "LEGENDARY_GOLEM_PET".equals(value)) continue;
+            }
+            filtered.add(element);
+        }
+        theEnd.add("trackedGolemDrops", filtered);
+        return json;
     }
 
     /**
@@ -245,6 +266,10 @@ public final class ModConfig {
             @ConfigEntry(id = "showLootTrackerHud", translation = "gankura.config.combat.theEnd.showLootTrackerHud")
             @Comment(value = "Shows rare drop counts on the tracker HUD.", translation = "gankura.config.combat.theEnd.showLootTrackerHud.desc")
             public static boolean showLootTrackerHud = true;
+
+            @ConfigEntry(id = "showGolemArchive", translation = "gankura.config.combat.theEnd.showGolemArchive")
+            @Comment(value = "Shows archived Golem Pet drops recorded before they were removed.", translation = "gankura.config.combat.theEnd.showGolemArchive.desc")
+            public static boolean showGolemArchive = true;
 
             @ConfigEntry(id = "showGolemDpsTracker", translation = "gankura.config.combat.theEnd.showGolemDpsTracker")
             @Comment(value = "Shows fight count, max DPS and average DPS on the tracker HUD.", translation = "gankura.config.combat.theEnd.showGolemDpsTracker.desc")
