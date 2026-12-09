@@ -19,9 +19,15 @@ public class GolemLootTrackerHud extends HudElement {
     private static final int SECTION_INDENT = 4;
 
     public GolemLootTrackerHud() {
-        super("tracker", 230, 50, 1.0f, 150, 126,
-                () -> ModConfig.Combat.TheEnd.showLootTrackerHud || ModConfig.Combat.TheEnd.showGolemDpsTracker,
+        super("tracker", 230, 50, 1.0f, 150, 102,
+                () -> ModConfig.Combat.TheEnd.showLootTrackerHud
+                        || ModConfig.Combat.TheEnd.showGolemDpsTracker
+                        || (ModConfig.Combat.TheEnd.showGolemArchive && hasArchivedDrops()),
                 () -> GameState.Server.isTheEnd());
+    }
+
+    private static boolean hasArchivedDrops() {
+        return LootStats.epicGolemPets > 0 || LootStats.legendaryGolemPets > 0;
     }
 
     @Override
@@ -32,10 +38,10 @@ public class GolemLootTrackerHud extends HudElement {
         text(graphics, font, "§6§lGolem Tracker", 0, 0, 0xFFFFFFFF, true);
 
         int y = 14;
-        boolean drewLoot = false;
+        boolean drewSection = false;
         GolemRareDrop[] drops = ModConfig.Combat.TheEnd.trackedGolemDrops;
         if (ModConfig.Combat.TheEnd.showLootTrackerHud && drops.length > 0) {
-            text(graphics, font, "§fLoot", 0, y, 0xFFFFFFFF, true);
+            text(graphics, font, "§e§lLoot", 0, y, 0xFFFFFFFF, true);
             y += 12;
             // 表示する行と並び順は設定画面のドラッグリストに従う
             for (GolemRareDrop drop : drops) {
@@ -43,12 +49,28 @@ public class GolemLootTrackerHud extends HudElement {
                 text(graphics, font, drop.label() + "§f: §f" + count, SECTION_INDENT, y, 0xFFFFFFFF, true);
                 y += 12;
             }
-            drewLoot = true;
+            drewSection = true;
+        }
+
+        // Golem Pet はドロップから廃止されたため、過去ドロップ記録があるときだけアーカイブ欄として表示する
+        if (ModConfig.Combat.TheEnd.showGolemArchive && hasArchivedDrops()) {
+            if (drewSection) y += 4;
+            text(graphics, font, "§7Archive", 0, y, 0xFFFFFFFF, true);
+            y += 12;
+            if (LootStats.epicGolemPets > 0) {
+                text(graphics, font, "§7[Lvl 1] §5Golem§f: §f" + LootStats.epicGolemPets, SECTION_INDENT, y, 0xFFFFFFFF, true);
+                y += 12;
+            }
+            if (LootStats.legendaryGolemPets > 0) {
+                text(graphics, font, "§7[Lvl 1] §6Golem§f: §f" + LootStats.legendaryGolemPets, SECTION_INDENT, y, 0xFFFFFFFF, true);
+                y += 12;
+            }
+            drewSection = true;
         }
 
         if (ModConfig.Combat.TheEnd.showGolemDpsTracker) {
-            if (drewLoot) y += 4;
-            text(graphics, font, "§fDPS", 0, y, 0xFFFFFFFF, true);
+            if (drewSection) y += 4;
+            text(graphics, font, "§b§lDPS", 0, y, 0xFFFFFFFF, true);
             y += 12;
 
             int fights = isPreview ? PREVIEW_FIGHTS : LootStats.golemFights;

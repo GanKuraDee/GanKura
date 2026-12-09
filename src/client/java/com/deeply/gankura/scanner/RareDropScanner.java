@@ -93,25 +93,7 @@ public class RareDropScanner {
                         GolemRareDrop.PROTECTION_VII.count(), ModConfig.Combat.TheEnd.enableDropAlerts);
             }
 
-            // 3. [Lvl 1] Golem (Legendary / Epic)
-            else if (ModConstants.containsIgnoreCase(nameString, "[Lvl 1] Golem")) {
-                if (isTracked(GolemRareDrop.LEGENDARY_GOLEM_PET) && hasColor(customName, ChatFormatting.GOLD)) {
-                    rememberArmorStand(armorStand.getUUID());
-                    LootStats.addLegendaryGolemPet();
-                    MutableComponent itemText = NotificationUtils.petDropText("LEGENDARY", ChatFormatting.GOLD, "Golem");
-                    notifyDrop(client, itemText, GolemRareDrop.LEGENDARY_GOLEM_PET.count(),
-                            ModConfig.Combat.TheEnd.enableDropAlerts);
-                }
-                else if (isTracked(GolemRareDrop.EPIC_GOLEM_PET) && hasColor(customName, ChatFormatting.DARK_PURPLE)) {
-                    rememberArmorStand(armorStand.getUUID());
-                    LootStats.addEpicGolemPet();
-                    MutableComponent itemText = NotificationUtils.petDropText("EPIC", ChatFormatting.DARK_PURPLE, "Golem");
-                    notifyDrop(client, itemText, GolemRareDrop.EPIC_GOLEM_PET.count(),
-                            ModConfig.Combat.TheEnd.enableDropAlerts);
-                }
-            }
-
-            // 4. [Lvl 1] Ender Dragon (Legendary / Epic)
+            // 3. [Lvl 1] Ender Dragon (Legendary / Epic)
             else if (ModConstants.containsIgnoreCase(nameString, "[Lvl 1] Ender Dragon")) {
                 if (isTracked(DragonRareDrop.LEGENDARY_DRAGON_PET) && hasColor(customName, ChatFormatting.GOLD)) {
                     rememberArmorStand(armorStand.getUUID());
@@ -129,7 +111,7 @@ public class RareDropScanner {
                 }
             }
 
-            // 5. Power VII (Superior Dragon / Epic)
+            // 4. Power VII (Superior Dragon / Epic)
             else if (isTracked(DragonRareDrop.POWER_VII)
                     && ModConstants.containsIgnoreCase(nameString, "Power VII")) {
                 rememberArmorStand(armorStand.getUUID());

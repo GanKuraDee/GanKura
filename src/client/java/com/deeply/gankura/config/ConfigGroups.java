@@ -40,6 +40,7 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.combat.quiverLowThreshold", "gankura.config.combat.sep.quiverLowAlertFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.showGolemStatusHud", "gankura.config.combat.theEnd.sep.golemSection");
         GROUP_OF.put("gankura.config.combat.theEnd.showLootTrackerHud", "gankura.config.combat.theEnd.sep.golemTrackerFolder");
+        GROUP_OF.put("gankura.config.combat.theEnd.showGolemArchive", "gankura.config.combat.theEnd.sep.golemTrackerFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.showGolemDpsTracker", "gankura.config.combat.theEnd.sep.golemTrackerFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.enableDropAlerts", "gankura.config.combat.theEnd.sep.golemRareDropFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.trackedGolemDrops", "gankura.config.combat.theEnd.sep.golemRareDropFolder");

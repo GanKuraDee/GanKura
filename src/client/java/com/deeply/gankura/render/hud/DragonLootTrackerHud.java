@@ -36,7 +36,7 @@ public class DragonLootTrackerHud extends HudElement {
         boolean drewLoot = false;
         DragonRareDrop[] drops = ModConfig.Combat.TheEnd.trackedDragonDrops;
         if (ModConfig.Combat.TheEnd.showDragonTrackerHud && drops.length > 0) {
-            text(graphics, font, "§fLoot", 0, y, 0xFFFFFFFF, true);
+            text(graphics, font, "§e§lLoot", 0, y, 0xFFFFFFFF, true);
             y += 12;
             // 表示する行と並び順は設定画面のドラッグリストに従う
             for (DragonRareDrop drop : drops) {
@@ -49,7 +49,7 @@ public class DragonLootTrackerHud extends HudElement {
 
         if (ModConfig.Combat.TheEnd.showDragonDpsTracker) {
             if (drewLoot) y += 4;
-            text(graphics, font, "§fDPS", 0, y, 0xFFFFFFFF, true);
+            text(graphics, font, "§b§lDPS", 0, y, 0xFFFFFFFF, true);
             y += 12;
 
             int fights = isPreview ? PREVIEW_FIGHTS : LootStats.dragonFights;

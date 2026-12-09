@@ -45,6 +45,7 @@ public class LootStats {
 
     private static final Properties properties = new Properties();
 
+    // アーカイブ: End Stone Protector のドロップから廃止された Golem Pet の過去記録(読み書きのみ維持)
     public static int epicGolemPets = 0;
     public static int legendaryGolemPets = 0;
     public static int tierBoostCores = 0;
@@ -194,16 +195,6 @@ public class LootStats {
         } catch (IOException e) {
             LOGGER.error("Failed to save loot stats", e);
         }
-    }
-
-    public static void addEpicGolemPet() {
-        epicGolemPets++;
-        save();
-    }
-
-    public static void addLegendaryGolemPet() {
-        legendaryGolemPets++;
-        save();
     }
 
     public static void addTierBoostCore() {
