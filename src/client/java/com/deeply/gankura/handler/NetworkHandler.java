@@ -76,7 +76,8 @@ public class NetworkHandler {
             WarpCooldownHandler.handleMessage(unformattedMsg);
             GoldenFishHandler.handleMessage(unformattedMsg, client);
             ArachneHandler.handleMessage(unformattedMsg, client);
-            ForagingHandler.handleMessage(unformattedMsg, client);
+            ForagingHandler.handleMessage(message, unformattedMsg, client);
+            SlayerHandler.handleMessage(message, unformattedMsg, client);
             RagnarockHandler.handleMessage(unformattedMsg, client);
             CorpseScanner.handleMessage(unformattedMsg, client);
             CorpseProfitHandler.handleMessage(unformattedMsg, client);

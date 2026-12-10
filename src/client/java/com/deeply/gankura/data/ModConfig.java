@@ -198,6 +198,14 @@ public final class ModConfig {
         @Comment(value = "Shows a title when you cocoon a mob.", translation = "gankura.config.combat.enableCocoonCatchTitle.desc")
         public static boolean enableCocoonCatchTitle = true;
 
+        @ConfigEntry(id = "enableSlayerBossSpawnTitle", translation = "gankura.config.combat.enableSlayerBossSpawnTitle")
+        @Comment(value = "Shows a title when your Slayer Boss spawns.", translation = "gankura.config.combat.enableSlayerBossSpawnTitle.desc")
+        public static boolean enableSlayerBossSpawnTitle = true;
+
+        @ConfigEntry(id = "enableSlayerMinibossSpawnTitle", translation = "gankura.config.combat.enableSlayerMinibossSpawnTitle")
+        @Comment(value = "Shows a title when a Slayer Miniboss spawns.", translation = "gankura.config.combat.enableSlayerMinibossSpawnTitle.desc")
+        public static boolean enableSlayerMinibossSpawnTitle = true;
+
         @ConfigEntry(id = "enableRagnarockCastTitle", translation = "gankura.config.combat.enableRagnarockCastTitle")
         @Comment(value = "Shows a title when the Ragnarock Axe finishes casting, with the Strength it gives.", translation = "gankura.config.combat.enableRagnarockCastTitle.desc")
         public static boolean enableRagnarockCastTitle = false;
@@ -1163,6 +1171,20 @@ public final class ModConfig {
         @ConfigButton(title = "gankura.config.mobVisuals.disableAllSeaCreature", text = "gankura.config.mobVisuals.disableAllSeaCreature.button")
         @Comment(value = "Empties the list above.")
         public static final Runnable disableAllSeaCreature = () -> targetsSeaCreature = empty(targetsSeaCreature);
+
+        @ConfigEntry(id = "targetsSlayer", translation = "gankura.config.mobVisuals.targetsSlayer")
+        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSlayer.desc")
+        @ConfigOption.Draggable({})
+        public static MobVisual.Slayer[] targetsSlayer = new MobVisual.Slayer[0];
+
+        // ボタンは保存対象外なので @Expose を付けず transient にする
+        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSlayer", text = "gankura.config.mobVisuals.enableAllSlayer.button")
+        @Comment(value = "Puts every Slayer mob into the list above.")
+        public static final Runnable enableAllSlayer = () -> targetsSlayer = MobVisual.Slayer.values();
+
+        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSlayer", text = "gankura.config.mobVisuals.disableAllSlayer.button")
+        @Comment(value = "Empties the list above.")
+        public static final Runnable disableAllSlayer = () -> targetsSlayer = empty(targetsSlayer);
     }
 
     @Category(value = "waypoints")

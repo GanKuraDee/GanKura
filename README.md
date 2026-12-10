@@ -19,6 +19,7 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - Hide Fire Overlay
   - Hide Death Animation
   - Cocoon Catch Title
+  - Slayer - Boss Spawn Title, Miniboss Spawn Title
   - Ragnarock - Cast Title, Strength in Chat, Cancel Title, Countdown HUD
   - Arrow Poison Indicator
   - Armor Stack HUD
@@ -138,6 +139,9 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - **The End**
     - End Stone Protector
     - Dragon
+    - Zealot
+    - Zealot Bruiser
+    - Special Zealot
   - **Spider's Den**
     - Broodmother
     - Arachne
@@ -166,6 +170,9 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - **Fishing**
     - All Rare Sea Creatures
     - All Lotus Atoll Critters
+  - **Slayer**
+    - Slayer Boss
+    - Slayer Miniboss
 </details>
 
 <details>

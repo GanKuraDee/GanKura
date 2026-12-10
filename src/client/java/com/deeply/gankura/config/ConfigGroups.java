@@ -164,6 +164,8 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.generalHud.showYawPitchHud", "gankura.config.generalHud.sep.yawPitchHudFolder");
         GROUP_OF.put("gankura.config.combat.showSoulflowLowAlert", "gankura.config.combat.sep.soulflowLowAlertFolder");
         GROUP_OF.put("gankura.config.combat.soulflowLowThreshold", "gankura.config.combat.sep.soulflowLowAlertFolder");
+        GROUP_OF.put("gankura.config.combat.enableSlayerBossSpawnTitle", "gankura.config.combat.sep.slayerFolder");
+        GROUP_OF.put("gankura.config.combat.enableSlayerMinibossSpawnTitle", "gankura.config.combat.sep.slayerFolder");
         GROUP_OF.put("gankura.config.combat.enableRagnarockCastTitle", "gankura.config.combat.sep.ragnarockFolder");
         GROUP_OF.put("gankura.config.combat.showRagnarockStrengthChat", "gankura.config.combat.sep.ragnarockFolder");
         GROUP_OF.put("gankura.config.combat.enableRagnarockCancelTitle", "gankura.config.combat.sep.ragnarockFolder");
@@ -219,6 +221,9 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.mobVisuals.targetsSeaCreature", "gankura.config.mobVisuals.sep.seaCreatureFolder");
         GROUP_OF.put("gankura.config.mobVisuals.enableAllSeaCreature", "gankura.config.mobVisuals.sep.seaCreatureFolder");
         GROUP_OF.put("gankura.config.mobVisuals.disableAllSeaCreature", "gankura.config.mobVisuals.sep.seaCreatureFolder");
+        GROUP_OF.put("gankura.config.mobVisuals.targetsSlayer", "gankura.config.mobVisuals.sep.slayerFolder");
+        GROUP_OF.put("gankura.config.mobVisuals.enableAllSlayer", "gankura.config.mobVisuals.sep.slayerFolder");
+        GROUP_OF.put("gankura.config.mobVisuals.disableAllSlayer", "gankura.config.mobVisuals.sep.slayerFolder");
         GROUP_OF.put("gankura.config.interfaceSettings.enableInventoryTweaks", "gankura.config.interfaceSettings.sep.betterInventoryFolder");
         GROUP_OF.put("gankura.config.interfaceSettings.hideInventoryEffects", "gankura.config.interfaceSettings.sep.betterInventoryFolder");
         GROUP_OF.put("gankura.config.interfaceSettings.hideInventoryDim", "gankura.config.interfaceSettings.sep.betterInventoryFolder");
@@ -412,6 +417,7 @@ public final class ConfigGroups {
         ALL.add("gankura.config.generalHud.sep.equipmentHudFolder");
         ALL.add("gankura.config.generalHud.sep.yawPitchHudFolder");
         ALL.add("gankura.config.combat.sep.soulflowLowAlertFolder");
+        ALL.add("gankura.config.combat.sep.slayerFolder");
         ALL.add("gankura.config.combat.sep.ragnarockFolder");
         ALL.add("gankura.config.mobVisuals.sep.theEndFolder");
         ALL.add("gankura.config.mobVisuals.sep.spidersDenFolder");
@@ -436,6 +442,7 @@ public final class ConfigGroups {
         ALL.add("gankura.config.mobVisuals.sep.safariIcyFolder");
         PARENT.put("gankura.config.mobVisuals.sep.safariIcyFolder", "gankura.config.mobVisuals.sep.critterSafariFolder");
         ALL.add("gankura.config.mobVisuals.sep.seaCreatureFolder");
+        ALL.add("gankura.config.mobVisuals.sep.slayerFolder");
         ALL.add("gankura.config.interfaceSettings.sep.betterInventoryFolder");
         ALL.add("gankura.config.interfaceSettings.sep.tabListFolder");
         ALL.add("gankura.config.interfaceSettings.sep.tooltipPositionFolder");

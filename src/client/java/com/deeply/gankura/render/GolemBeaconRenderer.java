@@ -1,8 +1,6 @@
 package com.deeply.gankura.render;
 
-import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
-import com.deeply.gankura.data.ModConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -24,20 +22,12 @@ public class GolemBeaconRenderer {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
 
-        boolean isTheEnd = GameState.Server.isTheEnd();
-        if (!isTheEnd) return;
+        // Stage 1〜5 の位置と色をワールド上テキスト・Tracer と揃える
+        WorldTextRenderer.GolemAnchor anchor = WorldTextRenderer.golemAnchor();
+        if (anchor == null) return;
 
-        if (GameState.Player.locationPos == null || "None".equals(GameState.Player.locationName)) return;
-
-        String stage = GameState.Golem.stage;
-        boolean isStage4 = ModConstants.STAGE_AWAKENING.equals(stage);
-        boolean isStage5 = ModConstants.STAGE_SUMMONED.equals(stage);
-
-        if (!isStage4 && !isStage5) return;
-
-        BlockPos basePos = GameState.Player.locationPos;
-        BlockPos renderPos = isStage4 ? basePos.offset(0, 1, -2) : basePos.offset(0, 0, -2);
-        int color = isStage4 ? 0xFFFFFFFF : 0xFFFF5555;
+        BlockPos renderPos = anchor.pos();
+        int color = anchor.argb();
 
         // ★修正2: 毎フレーム新しい State を作成し、スレッド間のデータ競合を防ぐ
         BeaconRenderState state = new BeaconRenderState();

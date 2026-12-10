@@ -66,7 +66,7 @@ public class GolemStatusHud extends HudElement {
         String locText = null;
         if (isPreview) {
             locText = "Location: §fMiddle Front";
-        } else if (ModConstants.STAGE_AWAKENING.equals(GameState.Golem.stage) || ModConstants.STAGE_SUMMONED.equals(GameState.Golem.stage)) {
+        } else if (!GameState.Golem.isScanning && ModConstants.isGolemActiveStage(GameState.Golem.stage)) {
             if ("None".equals(GameState.Player.locationName)) {
                 locText = "Location: §8Scanning...";
             } else if (ModConstants.STAGE_SUMMONED.equals(GameState.Golem.stage)) {

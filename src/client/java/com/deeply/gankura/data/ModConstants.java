@@ -55,6 +55,15 @@ public class ModConstants {
     public static final String STAGE_AWAKENING = "Awakening"; // Stage 4
     public static final String STAGE_SUMMONED = "Summoned";   // Stage 5
 
+    // ゴーレム像が出現しているステージ (Stage 1〜5) かどうか
+    public static boolean isGolemActiveStage(String stage) {
+        return STAGE_DORMANT.equals(stage)
+                || STAGE_AGITATED.equals(stage)
+                || STAGE_DISTURBED.equals(stage)
+                || STAGE_AWAKENING.equals(stage)
+                || STAGE_SUMMONED.equals(stage);
+    }
+
     // 正規表現・メッセージ
     // Hypixel側の表記ゆれ（大文字小文字）に対応するため、chat/tabの文言にマッチする正規表現には
     // 基本的に Pattern.CASE_INSENSITIVE を付与する
@@ -96,15 +105,15 @@ public class ModConstants {
     public static final BlockPos MAGE_OUTLAW_POS       = new BlockPos(-181, 106, -860);
     public static final BlockPos BARBARIAN_DUKE_X_POS  = new BlockPos(-537, 117, -905);
 
-    // ゴーレムの祭壇の座標リスト
+    // ゴーレム像の頭(スカル)の座標リスト (Stage 1 時点の Y=5 を基準とし、Stage が 1 上がるごとに Y+1、Stage 5 は Y=9)
     public record GolemSpot(String name, BlockPos pos) {}
     public static final List<GolemSpot> GOLEM_SPOTS = List.of(
-            new GolemSpot("Middle Front", new BlockPos(-644, 5, -267)),
-            new GolemSpot("Right Front", new BlockPos(-639, 5, -326)),
-            new GolemSpot("Right Behind", new BlockPos(-678, 5, -330)),
-            new GolemSpot("Left", new BlockPos(-649, 5, -217)),
-            new GolemSpot("Middle Behind", new BlockPos(-727, 5, -282)),
-            new GolemSpot("Middle Center", new BlockPos(-689, 5, -271))
+            new GolemSpot("Middle Front", new BlockPos(-644, 5, -269)),
+            new GolemSpot("Right Front", new BlockPos(-639, 5, -328)),
+            new GolemSpot("Right Behind", new BlockPos(-678, 5, -332)),
+            new GolemSpot("Left", new BlockPos(-649, 5, -219)),
+            new GolemSpot("Middle Behind", new BlockPos(-727, 5, -284)),
+            new GolemSpot("Middle Center", new BlockPos(-689, 5, -273))
     );
 
     // =======================================================
@@ -252,6 +261,19 @@ public class ModConstants {
     // モブ名に "!" は入らないので、最初の "!" までを名前として取る
     public static final Pattern COCOON_CAUGHT_PATTERN =
             Pattern.compile("CAUGHT! You cocooned an? (.+?)!", Pattern.CASE_INSENSITIVE);
+
+    // "  YOU COCOONED YOUR SLAYER BOSS"
+    // Slayer Boss はチャット文面にボス名が出ないため、サイドバーの "Slayer Quest" の次行から名前と色を取得する
+    public static final Pattern COCOON_SLAYER_PATTERN =
+            Pattern.compile("^YOU COCOONED YOUR SLAYER BOSS!?$", Pattern.CASE_INSENSITIVE);
+
+    // "SLAYER BOSS! The ☠ Packmaster Soul spawned!"
+    public static final Pattern SLAYER_BOSS_SPAWN_PATTERN =
+            Pattern.compile("^\\s*SLAYER BOSS!\\s+(?:The|An?)\\s+(?:☠\\s*)?(.+?)\\s+spawned!\\s*$", Pattern.CASE_INSENSITIVE);
+
+    // "MINIBOSS! A Follower Soul spawned!"
+    public static final Pattern SLAYER_MINIBOSS_SPAWN_PATTERN =
+            Pattern.compile("^\\s*MINIBOSS!\\s+(?:The|An?)\\s+(?:☠\\s*)?(.+?)\\s+spawned!\\s*$", Pattern.CASE_INSENSITIVE);
 
     // "CAPTURE! You caught a Troodon and gained a Troodon Shard!"
     // シャードが複数落ちると "gained 2x Troodon Shard!" のように個数表記へ変わるため、

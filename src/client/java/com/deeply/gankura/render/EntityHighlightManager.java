@@ -29,10 +29,12 @@ import com.deeply.gankura.data.MobVisual.SafariCavern;
 import com.deeply.gankura.data.MobVisual.SafariForest;
 import com.deeply.gankura.data.MobVisual.SafariHaunted;
 import com.deeply.gankura.data.MobVisual.SafariIcy;
+import com.deeply.gankura.data.MobVisual.Slayer;
 import com.deeply.gankura.data.MobVisual.SpidersDen;
 import com.deeply.gankura.data.MobVisual.TheEnd;
 import com.deeply.gankura.data.MobVisual.TorrhusCanyon;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Display;
@@ -45,11 +47,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import com.mojang.authlib.properties.Property;
@@ -173,6 +178,13 @@ public class EntityHighlightManager {
     private static final double GLARE_NAMETAG_RADIUS = 3.0;
     // 「現在HP/最大HP」の抽出。EntityHealthScanner と同じ形式
     private static final Pattern HEALTH_PATTERN = Pattern.compile("([\\d\\.,]+[kM]?/[\\d\\.,]+[kM]?)");
+    // Slayer Boss 頭上の残り時間タグ(例: "03:55" / "⚡2 03:37" / "Vulnerable (3s) 03:50")。
+    // 状態表記が前後に付くことがあるため、独立した "mm:ss" を含むかで判定する
+    private static final Pattern SLAYER_TIMER_PATTERN = Pattern.compile("(?:^|\\s)\\d{1,2}:\\d{2}(?:$|\\s)");
+    // Voidgloom Seraph などの Hits フェーズ表記
+    private static final Pattern SLAYER_HITS_PATTERN = Pattern.compile("(\\d+\\s+Hits?)", Pattern.CASE_INSENSITIVE);
+    // ネームタグ先頭のレベル表記(例: "[Lv512] ")
+    private static final Pattern LEVEL_PREFIX_PATTERN = Pattern.compile("^\\[Lv\\d+]\\s*", Pattern.CASE_INSENSITIVE);
     // Magma Boss の戦闘エリア半径(ブロック)。ワールドテキストの基準座標 MAGMA_BOSS_POS を中心とする
     private static final double MAGMA_ARENA_RADIUS = 60.0;
     // バニラで自然発生する MagmaCube の最大サイズ(1/2/4 のいずれか)。
@@ -360,6 +372,9 @@ public class EntityHighlightManager {
     // ハチ本体より先にネームタグが届かなくなるため、一度判別できた個体は覚えておく。
     // 他のモブはネームタグが本体と同じくらい届くので、この仕組みは使わない
     private static final Map<Entity, MobVisual> canyonBeeNames = new LinkedHashMap<>();
+    // 名前を確認できた The End の Zealot / Zealot Bruiser → その種別。
+    // 通常の Enderman や両者の区別はネームタグで行うため、一度判別できた個体は覚えておく
+    private static final Map<Entity, MobVisual> endZealotNames = new LinkedHashMap<>();
     // 描画時だけ marker として扱うアーマースタンド。
     // marker のアーマースタンドは本体モデルが描画されず装備だけが描かれるので、
     // これを利用して glow の輪郭をヘッドだけに絞る
@@ -1032,6 +1047,8 @@ public class EntityHighlightManager {
         nameplateEntities.clear();
         // 覚えているハチのうち、消えた個体だけ捨てる
         canyonBeeNames.entrySet().removeIf(e -> e.getKey().isRemoved());
+        // 覚えている Zealot 系のうち、消えた個体だけ捨てる
+        endZealotNames.entrySet().removeIf(e -> e.getKey().isRemoved());
         // 型で消せない見た目エンティティは毎 tick 作り直す
         highlightedEntities.removeAll(rebuiltVisuals);
         rebuiltVisuals.clear();
@@ -1050,6 +1067,7 @@ public class EntityHighlightManager {
         if (client.level == null || client.player == null) {
             highlightedEntities.clear();
             canyonBeeNames.clear();
+            endZealotNames.clear();
             invisibugEntities.clear();
             pendingCritParticles.clear();
             // ワールド遷移をまたいで古い計測・ラッチを持ち越さない
@@ -1100,6 +1118,9 @@ public class EntityHighlightManager {
         boolean dragonPresent = isTheEnd && GameState.Dragon.type != null;
         boolean glowDragon = dragonPresent && TheEnd.DRAGON.highlight();
         boolean scanDragon = dragonPresent && TheEnd.DRAGON.anyEnabled();
+        boolean scanEndZealots = isTheEnd
+                && (TheEnd.ZEALOT.anyEnabled() || TheEnd.ZEALOT_BRUISER.anyEnabled() || TheEnd.SPECIAL_ZEALOT.anyEnabled());
+        if (!isTheEnd) endZealotNames.clear();
 
         boolean isCrimsonIsle = GameState.Server.isCrimsonIsle();
         // ボスの存在判定はワールドテキストや Status HUD のスポーン表示にも使うため、
@@ -1171,6 +1192,9 @@ public class EntityHighlightManager {
         // Invisibug は透明なので型では見つけられない。CRIT パーティクルの近くにいる
         // 「名前も装備も持たない素のアーマースタンド」を本体とみなす(SkyHanni と同じ手法)
         boolean scanInvisibug = GameState.Server.isMoongladeMarsh() && MoongladeMarsh.INVISIBUG.anyEnabled();
+        boolean scanSlayerBoss = GameState.Server.isSkyblock() && Slayer.SLAYER_BOSS.anyEnabled();
+        boolean scanSlayerMiniboss = GameState.Server.isSkyblock() && Slayer.SLAYER_MINIBOSS.anyEnabled();
+        boolean scanSlayer = scanSlayerBoss || scanSlayerMiniboss;
         if (!scanInvisibug) {
             invisibugEntities.clear();
             pendingCritParticles.clear();
@@ -1184,6 +1208,8 @@ public class EntityHighlightManager {
         if (!glowDoomspiral)  highlightedEntities.removeIf(e -> e instanceof Warden);
         // シュルカーはエリアと体色で対象が変わるため、毎 tick 作り直す
         highlightedEntities.removeIf(e -> e instanceof Shulker);
+        // The End の Zealot 系(EnderMan)も種別と設定で対象が変わるため、毎 tick 作り直す
+        highlightedEntities.removeIf(e -> e instanceof EnderMan);
         // エリア固有モブもエリアと変種で対象が変わるため、同じく毎 tick 作り直す
         highlightedEntities.removeIf(EntityHighlightManager::isAreaAnimalEntity);
         // Sea Creature もエリアと設定で対象が変わるため、同じく毎 tick 作り直す
@@ -1202,7 +1228,7 @@ public class EntityHighlightManager {
             for (CrimsonBossEntry boss : CRIMSON_BOSSES) boss.setIsDetected().accept(false);
         }
 
-        if (!scanGolem && !scanBroodmother && !scanArachne && !scanDragon && !scanCrimsonBosses && !scanMagmaGlare && !scanAshfangFollowers && !scanWumpa && !scanDoomspiral && !scanShulker && !scanAreaAnimals && !scanCanyonBees && !scanInvisibug && !scanCanyonHeads && !scanCanyonNamed && !scanMarshNamed && !scanCrimsonNamed && !scanCrystalNamed && !scanMineshaftNamed && !scanSafariTypes && !scanSafariNamed && !scanSeaCreatures && !scanSeaCreatureTypes && !scanSeaCreaturePlayers && !scanGardenPests) return;
+        if (!scanGolem && !scanBroodmother && !scanArachne && !scanDragon && !scanEndZealots && !scanSlayer && !scanCrimsonBosses && !scanMagmaGlare && !scanAshfangFollowers && !scanWumpa && !scanDoomspiral && !scanShulker && !scanAreaAnimals && !scanCanyonBees && !scanInvisibug && !scanCanyonHeads && !scanCanyonNamed && !scanMarshNamed && !scanCrimsonNamed && !scanCrystalNamed && !scanMineshaftNamed && !scanSafariTypes && !scanSafariNamed && !scanSeaCreatures && !scanSeaCreatureTypes && !scanSeaCreaturePlayers && !scanGardenPests) return;
 
         boolean[] bossFound = new boolean[CRIMSON_BOSSES.size()];
         boolean[] followerFound = new boolean[ASHFANG_FOLLOWERS.size()];
@@ -1250,6 +1276,12 @@ public class EntityHighlightManager {
         }
 
 
+        List<Entity> slayerTimerTags = scanSlayerBoss ? new ArrayList<>() : List.of();
+        List<Entity> mySlayerBossTags = scanSlayerBoss ? new ArrayList<>() : List.of();
+        List<Entity> slayerMinibossTags = scanSlayerMiniboss ? new ArrayList<>() : List.of();
+        String mySlayerBossTag = scanSlayerBoss ? client.player.getName().getString() + "'s SLAYER BOSS" : null;
+        String myLegacySlayerTag = scanSlayerBoss ? "Spawned by: " + client.player.getName().getString() : null;
+
         for (Entity entity : client.level.entitiesForRendering()) {
             Component customName = entity.getCustomName();
             if (customName == null) continue;
@@ -1257,6 +1289,21 @@ public class EntityHighlightManager {
 
             // ネームプレートに体力を出すため、体力付きのネームタグを控えておく
             if (HEALTH_PATTERN.matcher(nameStr).find()) healthNameTags.add(entity);
+
+            if (scanSlayer) {
+                String plainTag = ScoreboardUtils.stripColor(nameStr).trim();
+                if (scanSlayerBoss) {
+                    if (SLAYER_TIMER_PATTERN.matcher(plainTag).find()) {
+                        slayerTimerTags.add(entity);
+                    } else if (plainTag.equalsIgnoreCase(mySlayerBossTag)
+                            || plainTag.equalsIgnoreCase(myLegacySlayerTag)) {
+                        mySlayerBossTags.add(entity);
+                    }
+                }
+                if (scanSlayerMiniboss && "SLAYER MINIBOSS".equalsIgnoreCase(plainTag)) {
+                    slayerMinibossTags.add(entity);
+                }
+            }
 
             if (scanBroodmother && ModConstants.containsIgnoreCase(nameStr, "Broodmother")) {
                 AABB searchBox = entity.getBoundingBox().inflate(8.0);
@@ -1322,6 +1369,23 @@ public class EntityHighlightManager {
                     reportMissingBody(client, entity, TheEnd.DRAGON);
                 }
                 registerTracer(closest != null ? closest : entity, TheEnd.DRAGON, dragonTracerColor());
+            }
+
+            // Zealot / Zealot Bruiser は同じ Enderman 型なので、ネームタグの名前で振り分ける。
+            // Special Zealot は End Portal Frame を持つことで別途特定するため、ここでは覚えない
+            if (scanEndZealots && HEALTH_PATTERN.matcher(nameStr).find()) {
+                MobVisual zealotTarget = null;
+                if (ModConstants.containsIgnoreCase(nameStr, "Zealot Bruiser")) {
+                    zealotTarget = TheEnd.ZEALOT_BRUISER;
+                } else if (ModConstants.containsIgnoreCase(nameStr, "Zealot")) {
+                    zealotTarget = TheEnd.ZEALOT;
+                }
+                if (zealotTarget != null) {
+                    EnderMan enderman = findZealotBody(client, entity);
+                    if (enderman != null && !isSpecialZealot(enderman)) {
+                        endZealotNames.put(enderman, zealotTarget);
+                    }
+                }
             }
 
             // 型で判定するモブ。ネームタグは判定に使わないが、
@@ -1622,6 +1686,10 @@ public class EntityHighlightManager {
         // Golem(Endstone Protector): The End に存在する IronGolem はこのボスしかいないため、
         // Stage 5 の間はネームタグを読めなくても IronGolem 自体を本体とみなす。
         // ネームプレートは1体だけ出したいので、最初に見つかった個体を対象にする
+        if (scanSlayer) {
+            applySlayerVisuals(client, slayerTimerTags, mySlayerBossTags, slayerMinibossTags);
+        }
+
         if (scanGolem) {
             Entity plateGolem = null;
             for (Entity entity : client.level.entitiesForRendering()) {
@@ -1632,6 +1700,30 @@ public class EntityHighlightManager {
             }
             if (TheEnd.GOLEM.nameplate() && plateGolem != null) {
                 nameplateEntities.put(plateGolem, BossNameplateRenderer.buildLabel("§6§lGolem", GameState.Golem.health));
+            }
+        }
+
+        // The End の Zealot 系 (Special Zealot / Zealot / Zealot Bruiser)
+        if (scanEndZealots) {
+            // Special Zealot は End Portal Frame を持っていることで型と持ち物から直接特定できる。
+            // ネームタグが届く前でも遠くから即座にハイライト・Tracer を出せる
+            if (TheEnd.SPECIAL_ZEALOT.anyEnabled()) {
+                for (Entity entity : client.level.entitiesForRendering()) {
+                    if (!(entity instanceof EnderMan enderman) || !isSpecialZealot(enderman)) continue;
+                    applyEndZealotVisuals(enderman, TheEnd.SPECIAL_ZEALOT);
+                }
+            }
+
+            // Zealot / Zealot Bruiser は一度ネームタグで確認できた個体を覚え続け、
+            // ネームタグが届かなくなっても表示を続ける
+            if (TheEnd.ZEALOT.anyEnabled() || TheEnd.ZEALOT_BRUISER.anyEnabled()) {
+                for (Map.Entry<Entity, MobVisual> entry : endZealotNames.entrySet()) {
+                    Entity entity = entry.getKey();
+                    MobVisual target = entry.getValue();
+                    if (!target.anyEnabled()) continue;
+                    if (entity instanceof EnderMan enderman && isSpecialZealot(enderman)) continue;
+                    applyEndZealotVisuals(entity, target);
+                }
             }
         }
 
@@ -3032,9 +3124,10 @@ public class EntityHighlightManager {
     private static String nameplateHealth(Entity visual, MobVisual target) {
         if (healthNameTags.isEmpty() || isSafariTarget(target)) return null;
 
-        String label = target.plainLabel();
+        boolean isZealot = target == TheEnd.ZEALOT || target == TheEnd.ZEALOT_BRUISER || target == TheEnd.SPECIAL_ZEALOT;
+        double radius = isZealot ? 4.5 : HEALTH_NAMETAG_RADIUS;
         Entity best = null;
-        double bestDistance = HEALTH_NAMETAG_RADIUS * HEALTH_NAMETAG_RADIUS;
+        double bestDistance = radius * radius;
         String health = null;
         for (Entity nameTag : healthNameTags) {
             double distance = nameTag.distanceToSqr(visual);
@@ -3042,13 +3135,196 @@ public class EntityHighlightManager {
 
             // 控えた後にネームタグが消えることもあるので、都度確かめる
             Component name = nameTag.getCustomName();
-            if (name == null || !ModConstants.containsIgnoreCase(name.getString(), label)) continue;
+            if (name == null || !matchesHealthNameTag(name.getString(), target)) continue;
 
             bestDistance = distance;
             best = nameTag;
             health = healthFromNameTag(name.getString());
         }
         return best == null ? null : health;
+    }
+
+    private static boolean matchesHealthNameTag(String nameStr, MobVisual target) {
+        // Special Zealot のゲーム内ネームタグ表記は "Zealot" のみ。Zealot Bruiser と取り違えないよう除外する
+        if (target == TheEnd.ZEALOT || target == TheEnd.SPECIAL_ZEALOT) {
+            return ModConstants.containsIgnoreCase(nameStr, "Zealot")
+                    && !ModConstants.containsIgnoreCase(nameStr, "Zealot Bruiser");
+        }
+        return ModConstants.containsIgnoreCase(nameStr, target.plainLabel());
+    }
+
+    private static boolean isSpecialZealot(EnderMan enderman) {
+        BlockState carried = enderman.getCarriedBlock();
+        return carried != null && carried.is(Blocks.END_PORTAL_FRAME);
+    }
+
+    // ネームタグの真下にいる EnderMan を探す。密集時でも隣の個体を取り違えないよう水平距離を優先する
+    private static EnderMan findZealotBody(Minecraft client, Entity nameTag) {
+        AABB box = nameTag.getBoundingBox().inflate(2.0, 4.5, 2.0);
+        EnderMan closest = null;
+        double bestHorizSq = Double.MAX_VALUE;
+        for (EnderMan candidate : client.level.getEntitiesOfClass(EnderMan.class, box, e -> true)) {
+            double dy = nameTag.getY() - candidate.getY();
+            if (dy < -0.5 || dy > 4.5) continue;
+            double dx = candidate.getX() - nameTag.getX();
+            double dz = candidate.getZ() - nameTag.getZ();
+            double horizSq = dx * dx + dz * dz;
+            if (horizSq < bestHorizSq) {
+                bestHorizSq = horizSq;
+                closest = candidate;
+            }
+        }
+        return closest;
+    }
+
+    private static void applyEndZealotVisuals(Entity entity, MobVisual target) {
+        if (target.highlight()) {
+            highlightedEntities.add(entity);
+            customGlowColors.put(entity, target.glowColorRGB());
+        }
+        registerTracer(entity, target);
+        if (target.nameplate()) {
+            String label = BossNameplateRenderer.colorCode(target.tracerColorARGB()) + "§l" + target.plainLabel();
+            nameplateEntities.put(entity, BossNameplateRenderer.buildLabel(label, nameplateHealth(entity, target)));
+        }
+    }
+
+    // Slayer Boss (自分のメインボスのみ: タイマー行の直下にある "<自分>'s SLAYER BOSS") と
+    // Slayer Miniboss ("SLAYER MINIBOSS") の本体を探して Highlight / Tracer / Nameplate を適用する
+    private static void applySlayerVisuals(Minecraft client,
+                                           List<Entity> timerTags,
+                                           List<Entity> myBossTags,
+                                           List<Entity> minibossTags) {
+        if (!myBossTags.isEmpty() && !timerTags.isEmpty()) {
+            Set<Entity> matchedBossTags = new HashSet<>();
+            for (Entity timer : timerTags) {
+                Entity bestTag = null;
+                double bestDistSq = Double.MAX_VALUE;
+                for (Entity bossTag : myBossTags) {
+                    if (matchedBossTags.contains(bossTag)) continue;
+                    double dy = timer.getY() - bossTag.getY();
+                    if (dy < -0.2 || dy > 1.5) continue;
+                    double dx = timer.getX() - bossTag.getX();
+                    double dz = timer.getZ() - bossTag.getZ();
+                    if (Math.abs(dx) > 1.2 || Math.abs(dz) > 1.2) continue;
+                    double distSq = dx * dx + dz * dz + dy * dy;
+                    if (distSq < bestDistSq) {
+                        bestDistSq = distSq;
+                        bestTag = bossTag;
+                    }
+                }
+                if (bestTag != null) {
+                    matchedBossTags.add(bestTag);
+                    applySingleSlayerVisual(client, bestTag, Slayer.SLAYER_BOSS);
+                }
+            }
+        }
+
+        for (Entity miniTag : minibossTags) {
+            applySingleSlayerVisual(client, miniTag, Slayer.SLAYER_MINIBOSS);
+        }
+    }
+
+    private static void applySingleSlayerVisual(Minecraft client, Entity tagStand, MobVisual target) {
+        Entity body = findSlayerBody(client, tagStand);
+        Entity visual = body != null ? body : tagStand;
+
+        if (body != null) {
+            nametagClaimedEntities.add(body);
+            if (target.highlight()) {
+                highlightedEntities.add(body);
+                rebuiltVisuals.add(body);
+                customGlowColors.put(body, target.glowColorRGB());
+            }
+        }
+        registerTracer(visual, target);
+        if (target.nameplate()) {
+            Entity hpTag = findSlayerHpNameTag(client, tagStand);
+            String hp = null;
+            String displayName = target.plainLabel();
+            if (hpTag != null && hpTag.getCustomName() != null) {
+                String raw = hpTag.getCustomName().getString();
+                hp = slayerStatusFromNameTag(raw);
+                displayName = extractSlayerName(raw, displayName);
+            }
+            String label = BossNameplateRenderer.colorCode(target.tracerColorARGB()) + "§l" + displayName;
+            nameplateEntities.put(visual, BossNameplateRenderer.buildLabel(label, hp));
+        }
+    }
+
+    // タグの直下にいる Slayer 本体を探す。
+    // 頭頂位置 (getY() + getBbHeight()) との高さ差で比較することで、
+    // 宙に浮いたボスの真下に別のモブ(取り巻き等)がいても取り違えない
+    private static Entity findSlayerBody(Minecraft client, Entity tagStand) {
+        AABB box = tagStand.getBoundingBox().inflate(2.0, 4.5, 2.0);
+        Entity closest = null;
+        double bestScore = Double.MAX_VALUE;
+        for (LivingEntity candidate : client.level.getEntitiesOfClass(LivingEntity.class, box,
+                e -> isSlayerBodyCandidate(client, e))) {
+            double dyFromHead = tagStand.getY() - (candidate.getY() + candidate.getBbHeight());
+            if (dyFromHead < -1.0 || dyFromHead > 2.5) continue;
+            double dx = candidate.getX() - tagStand.getX();
+            double dz = candidate.getZ() - tagStand.getZ();
+            double dyDiff = dyFromHead - 0.5;
+            double score = dx * dx + dz * dz + dyDiff * dyDiff;
+            if (score < bestScore) {
+                bestScore = score;
+                closest = candidate;
+            }
+        }
+        return closest;
+    }
+
+    // Mob 全般に加えて、Vampire Slayer 等の NPC 型プレイヤー(UUID v2)も許可しつつ実プレイヤーは除外する
+    private static boolean isSlayerBodyCandidate(Minecraft client, LivingEntity entity) {
+        if (entity instanceof Mob) return true;
+        return entity instanceof Player player
+                && player != client.player
+                && player.getUUID().version() == 2;
+    }
+
+    // SLAYER BOSS / SLAYER MINIBOSS タグのすぐ下にある名前+HP行のアーマースタンドを探す
+    private static Entity findSlayerHpNameTag(Minecraft client, Entity tagStand) {
+        AABB box = tagStand.getBoundingBox().inflate(1.2, 1.5, 1.2);
+        Entity closest = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, box,
+                e -> e != tagStand && e.getCustomName() != null)) {
+            double dy = tagStand.getY() - stand.getY();
+            if (dy < 0.05 || dy > 1.2) continue;
+            String raw = stand.getCustomName().getString();
+            if (!HEALTH_PATTERN.matcher(raw).find() && !SLAYER_HITS_PATTERN.matcher(raw).find()) continue;
+            double distSq = stand.distanceToSqr(tagStand);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                closest = stand;
+            }
+        }
+        return closest;
+    }
+
+    private static String slayerStatusFromNameTag(String raw) {
+        String hp = healthFromNameTag(raw);
+        if (hp != null) return hp;
+        Matcher hits = SLAYER_HITS_PATTERN.matcher(ScoreboardUtils.stripColor(raw));
+        return hits.find() ? ModConstants.RAW_HEALTH_PREFIX + "§f" + hits.group(1) : null;
+    }
+
+    // "[Lv512] <icons> ☠ Packmaster Soul 59.8M/60M❤" から "Packmaster Soul" を取り出す
+    private static String extractSlayerName(String raw, String fallback) {
+        String plain = ScoreboardUtils.stripColor(raw).trim();
+        plain = LEVEL_PREFIX_PATTERN.matcher(plain).replaceFirst("");
+        Matcher hp = HEALTH_PATTERN.matcher(plain);
+        if (hp.find()) {
+            plain = plain.substring(0, hp.start());
+        } else {
+            Matcher hits = SLAYER_HITS_PATTERN.matcher(plain);
+            if (hits.find()) plain = plain.substring(0, hits.start());
+        }
+        int i = 0;
+        while (i < plain.length() && !Character.isLetterOrDigit(plain.charAt(i))) i++;
+        String cleaned = plain.substring(i).trim();
+        return cleaned.isEmpty() ? fallback : cleaned;
     }
 
     // Critter Safari の呼び名か
