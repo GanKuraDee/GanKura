@@ -26,7 +26,7 @@ public class EntityTracerRenderer {
         if (client.player == null) return;
         if (!GameState.Server.isSkyblock()) return;
 
-        // Stage 4/5 の End Stone Protector は、まだ湧いていないので指す相手のエンティティが無い。
+        // Stage 1〜5 の End Stone Protector は、まだ湧いていないので指す相手のエンティティが無い。
         // 代わりにワールド上へ出しているテキストと同じ位置・同じ色で線を引く
         WorldTextRenderer.GolemAnchor golem = ModConfig.Combat.TheEnd.showGolemWorldLocation_Tracer
                 ? WorldTextRenderer.golemAnchor()

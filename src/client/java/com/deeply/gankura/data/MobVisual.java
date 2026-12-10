@@ -54,6 +54,7 @@ public interface MobVisual {
         // Sea Creature は釣れる場所が種類ごとに決まっている。
         // どこでも釣れるものだけ ANYWHERE として素通しにする
         if (target instanceof SeaCreature seaCreature) return seaCreature.area().isHere();
+        if (target instanceof Slayer) return GameState.Server.isSkyblock();
         // 残りは Critter Safari の4バイオーム。バイオームの区別は座標で行う
         return GameState.Server.isSafari();
     }
@@ -68,7 +69,8 @@ public interface MobVisual {
         if (target instanceof TheEnd || target instanceof SpidersDen
                 || target instanceof CrimsonIsle || target instanceof CrystalHollows
                 || target instanceof MoongladeMarsh || target instanceof TorrhusCanyon
-                || target instanceof SeaCreature || target instanceof Garden) {
+                || target instanceof SeaCreature || target instanceof Garden
+                || target instanceof Slayer) {
             return false;
         }
         // 捕まえた後も見ていたい種は、名指しで残せるようにしてある
@@ -113,7 +115,10 @@ public interface MobVisual {
     /** The End のモブ */
     enum TheEnd implements MobVisual {
         GOLEM("§6End Stone Protector", 0xFFAA00),
-        DRAGON("§dDragon", 0xFF55FF);
+        DRAGON("§dDragon", 0xFF55FF),
+        ZEALOT("§5Zealot", 0xAA00AA),
+        ZEALOT_BRUISER("§dZealot Bruiser", 0xFF55FF),
+        SPECIAL_ZEALOT("§eSpecial Zealot", 0xFFFF55);
 
         private final String label;
         private final int glowColorRGB;
@@ -776,6 +781,40 @@ public interface MobVisual {
         @Override
         public List<SeaCreature> targets() {
             return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSeaCreature);
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    /** Slayer のボス・ミニボス */
+    enum Slayer implements MobVisual {
+        SLAYER_BOSS("§4Slayer Boss", 0xAA0000),
+        SLAYER_MINIBOSS("§cSlayer Miniboss", 0xFF5555);
+
+        private final String label;
+        private final int glowColorRGB;
+
+        Slayer(String label, int glowColorRGB) {
+            this.label = label;
+            this.glowColorRGB = glowColorRGB;
+        }
+
+        @Override
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public int glowColorRGB() {
+            return glowColorRGB;
+        }
+
+        @Override
+        public List<Slayer> targets() {
+            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSlayer);
         }
 
         @Override

@@ -4,16 +4,20 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.util.NotificationUtils;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 
 public class ForagingHandler {
 
-    public static void handleMessage(String unformattedMsg, Minecraft client) {
+    public static void handleMessage(Component message, String unformattedMsg, Minecraft client) {
         // 木を一度に切り倒せた合図。チャットに埋もれると見逃すのでタイトルで知らせる
         if (ModConfig.Foraging.enableTreeFelledTitle
                 && ModConstants.TREE_FELLED_PATTERN.matcher(unformattedMsg).find()) {
@@ -24,7 +28,7 @@ public class ForagingHandler {
         }
 
         // Cocooning はエリアを問わず使えるので、Critter Safari の判定より先に見る
-        if (handleCocoonCatch(unformattedMsg, client)) return;
+        if (handleCocoonCatch(message, unformattedMsg, client)) return;
 
         if (handleBeeheemothSpawn(unformattedMsg, client)) return;
 
@@ -65,20 +69,105 @@ public class ForagingHandler {
     }
 
     // Cocooning でモブを捕まえた合図。何を捕まえたかが重要なので、
-    // モブ名をタイトル本体に、状況説明をサブタイトルに出す
-    private static boolean handleCocoonCatch(String unformattedMsg, Minecraft client) {
+    // チャットのモブ名の色をそのまま引き継いでタイトル本体に、状況説明をサブタイトルに出す。
+    // Slayer Boss の場合はチャットに名前が出ないため、サイドバーの Slayer Quest 行から名前と色を取る
+    private static boolean handleCocoonCatch(Component message, String unformattedMsg, Minecraft client) {
         Matcher matcher = ModConstants.COCOON_CAUGHT_PATTERN.matcher(unformattedMsg);
-        if (!matcher.find()) return false;
+        if (matcher.find()) {
+            if (ModConfig.Combat.enableCocoonCatchTitle) {
+                int start = matcher.start(1);
+                int end = matcher.end(1);
+                while (start < end && Character.isWhitespace(unformattedMsg.charAt(start))) start++;
+                while (end > start && Character.isWhitespace(unformattedMsg.charAt(end - 1))) end--;
 
-        if (ModConfig.Combat.enableCocoonCatchTitle) {
-            String mobName = matcher.group(1).trim();
-            MutableComponent title = Component.literal(mobName)
-                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
-            MutableComponent subtitle = Component.literal("Cocooned!")
-                    .withStyle(ChatFormatting.YELLOW);
-            client.execute(() -> NotificationUtils.showTitle(client, title, subtitle));
+                MutableComponent title = sliceStyledBold(message, start, end);
+                if (title.getString().isEmpty()) {
+                    title = Component.literal(matcher.group(1).trim())
+                            .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
+                }
+                MutableComponent finalTitle = title;
+                MutableComponent subtitle = Component.literal("Cocooned!")
+                        .withStyle(ChatFormatting.YELLOW);
+                client.execute(() -> NotificationUtils.showTitle(client, finalTitle, subtitle));
+            }
+            return true;
         }
-        return true;
+
+        if (ModConstants.COCOON_SLAYER_PATTERN.matcher(unformattedMsg.trim()).matches()) {
+            if (ModConfig.Combat.enableCocoonCatchTitle) {
+                client.execute(() -> {
+                    MutableComponent title = readSlayerBossTitle(client);
+                    MutableComponent subtitle = Component.literal("Cocooned!")
+                            .withStyle(ChatFormatting.YELLOW);
+                    NotificationUtils.showTitle(client, title, subtitle);
+                });
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    // サイドバーの "Slayer Quest" の次の行にあるボス名(例: "§5Sven Packmaster V")を色付き太字で返す。
+    // 見つからない場合は "Slayer Boss" にフォールバックする
+    private static MutableComponent readSlayerBossTitle(Minecraft client) {
+        List<String> lines = ScoreboardUtils.getSidebarLines(client);
+        for (int i = 0; i + 1 < lines.size(); i++) {
+            if (!"Slayer Quest".equalsIgnoreCase(ScoreboardUtils.stripColor(lines.get(i)).trim())) continue;
+
+            String rawBossLine = lines.get(i + 1);
+            String plainBoss = ScoreboardUtils.stripColor(rawBossLine);
+            int start = 0;
+            int end = plainBoss.length();
+            while (start < end && Character.isWhitespace(plainBoss.charAt(start))) start++;
+            while (end > start && Character.isWhitespace(plainBoss.charAt(end - 1))) end--;
+            if (start < end) {
+                MutableComponent styled = sliceStyledBold(Component.literal(rawBossLine), start, end);
+                if (!styled.getString().isEmpty()) return styled;
+            }
+            break;
+        }
+        return Component.literal("Slayer Boss").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+    }
+
+    // チャット Component から [start, end) の可視文字範囲を元の色付きのまま切り出し、太字を付けて返す。
+    // Component の Style と文字列内の § コードのどちらで色が付いていても引き継ぐ
+    private static MutableComponent sliceStyledBold(Component message, int start, int end) {
+        MutableComponent result = Component.empty();
+        int[] cursor = {0};
+
+        message.visit((style, part) -> {
+            if (cursor[0] >= end) return Optional.of(Boolean.TRUE);
+
+            Style currentStyle = style;
+            StringBuilder buf = new StringBuilder();
+            int len = part.length();
+            for (int i = 0; i < len; i++) {
+                char c = part.charAt(i);
+                if (c == '§' && i + 1 < len) {
+                    ChatFormatting fmt = ChatFormatting.getByCode(part.charAt(i + 1));
+                    if (fmt != null) {
+                        if (!buf.isEmpty()) {
+                            result.append(Component.literal(buf.toString()).withStyle(currentStyle.withBold(true)));
+                            buf.setLength(0);
+                        }
+                        currentStyle = fmt == ChatFormatting.RESET ? Style.EMPTY : currentStyle.applyFormat(fmt);
+                        i++;
+                        continue;
+                    }
+                }
+                int pos = cursor[0]++;
+                if (pos >= start && pos < end) {
+                    buf.append(c);
+                }
+            }
+            if (!buf.isEmpty()) {
+                result.append(Component.literal(buf.toString()).withStyle(currentStyle.withBold(true)));
+            }
+            return cursor[0] >= end ? Optional.of(Boolean.TRUE) : Optional.empty();
+        }, Style.EMPTY);
+
+        return result;
     }
 
     // Wumpa のスポーンは足音のメッセージでしか分からないので、見逃さないようタイトルで知らせる

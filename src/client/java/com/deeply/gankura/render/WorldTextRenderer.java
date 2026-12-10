@@ -429,7 +429,7 @@ public class WorldTextRenderer {
         }
     }
 
-    // Stage 4/5 のときに、ワールド上テキストを出しているブロックと色。それ以外は null。
+    // Stage 1〜5 のときに、ワールド上テキストを出しているブロックと色。それ以外は null。
     // Tracer からも同じ場所・同じ色を使えるよう切り出してある
     public record GolemAnchor(BlockPos pos, int argb) {}
 
@@ -437,13 +437,19 @@ public class WorldTextRenderer {
         if (!GameState.Server.isTheEnd()) return null;
         if (GameState.Player.locationPos == null || "None".equals(GameState.Player.locationName)) return null;
 
-        BlockPos basePos = GameState.Player.locationPos;
+        // locationPos は Stage 1 基準のスカル座標 (x, 5, z)。像の中心 (y=6) を描画基準にする
+        BlockPos renderPos = GameState.Player.locationPos.above(1);
         String stage = GameState.Golem.stage;
+        if (ModConstants.STAGE_DORMANT.equals(stage)
+                || ModConstants.STAGE_AGITATED.equals(stage)
+                || ModConstants.STAGE_DISTURBED.equals(stage)) {
+            return new GolemAnchor(renderPos, 0xFFFFFFFF);
+        }
         if (ModConstants.STAGE_AWAKENING.equals(stage)) {
-            return new GolemAnchor(basePos.offset(0, 1, -2), 0xFFFFFFFF);
+            return new GolemAnchor(renderPos, 0xFFFFFF55);
         }
         if (ModConstants.STAGE_SUMMONED.equals(stage)) {
-            return new GolemAnchor(basePos.offset(0, 0, -2), 0xFFFF5555);
+            return new GolemAnchor(renderPos, 0xFFFF5555);
         }
         return null;
     }
@@ -459,15 +465,9 @@ public class WorldTextRenderer {
         GolemAnchor anchor = golemAnchor();
         if (anchor == null) return;
 
+        String stage = GameState.Golem.stage;
         String textToRender;
-        if (ModConstants.STAGE_AWAKENING.equals(GameState.Golem.stage)) {
-            textToRender = "§f§lGOLEM";
-            if (GameState.Golem.stage4StartTime > 0) {
-                long secs = (System.currentTimeMillis() - GameState.Golem.stage4StartTime) / 1000;
-                String col = secs >= 480 ? "§c" : (secs >= 240 ? "§e" : "§f");
-                textToRender += String.format(" %s(%dm %ds)", col, secs / 60, secs % 60);
-            }
-        } else {
+        if (ModConstants.STAGE_SUMMONED.equals(stage)) {
             double estimatedServerTime = GameState.Server.estimatedTicks();
             double remainingTicks = Math.max(0, GameState.Golem.stage5TargetTime - estimatedServerTime);
 
@@ -477,6 +477,15 @@ public class WorldTextRenderer {
                 textToRender = (!GameState.Golem.hasRisen && !"None".equals(GameState.Player.locationName))
                         ? "§c§lGOLEM §e(Soon)" : "§c§lGOLEM §c(Spawned)";
             }
+        } else if (ModConstants.STAGE_AWAKENING.equals(stage)) {
+            textToRender = "§e§lGOLEM";
+            if (GameState.Golem.stage4StartTime > 0) {
+                long secs = (System.currentTimeMillis() - GameState.Golem.stage4StartTime) / 1000;
+                String col = secs >= 480 ? "§c" : (secs >= 240 ? "§e" : "§f");
+                textToRender += String.format(" %s(%dm %ds)", col, secs / 60, secs % 60);
+            }
+        } else {
+            textToRender = "§f§lGOLEM";
         }
 
         renderGizmoLabel(textToRender, anchor.pos(), anchor.argb());
