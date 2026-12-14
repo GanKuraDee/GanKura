@@ -1,8 +1,8 @@
 package com.deeply.gankura.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractSliderButton;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -11,26 +11,21 @@ import net.minecraft.util.Mth;
 
 import java.util.List;
 
-// 色を目で見て選ぶ画面。彩度/明度の面と色相のバー、色見本、塗りつぶしの濃さのスライダー
+/**
+ * GanKura 独自デザインのカラーピッカー画面。
+ * SV 面・色相バー・カスタム塗りつぶし不透明度スライダー・HEX 入力・プリセット見本を備える。
+ */
 public class ColorPickerScreen extends Screen {
 
-    // 決定したときに色を受け取る相手
     @FunctionalInterface
     public interface Result {
         void apply(int rgb, int fillAlpha);
     }
 
-    private static final int MAX_FIELD_WIDTH = 176;
-    private static final int MAX_FIELD_HEIGHT = 120;
-    private static final int MIN_FIELD_HEIGHT = 40;
-    private static final int HUE_WIDTH = 20;
-    private static final int SWATCH_SIZE = 20;
-    private static final int SWATCH_GAP = 2;
-    private static final int WIDGET_HEIGHT = 20;
-    private static final int LABEL_COLOR = 0xFFA0A0A0;
-    private static final int INVALID_COLOR = 0xFF5555;
-    private static final int MARKER_COLOR = 0xFFFFFFFF;
-    private static final int MARKER_SHADOW = 0xFF000000;
+    private static final int HUE_WIDTH = 16;
+    private static final int SWATCH_SIZE = 18;
+    private static final int SWATCH_GAP = 3;
+    private static final int INVALID_COLOR = 0xFFFF6B6B;
 
     private final Screen parent;
     private final Result result;
@@ -40,27 +35,27 @@ public class ColorPickerScreen extends Screen {
     private float brightness;
     private int fillAlpha;
 
-    // ここから下は画面サイズに合わせて init() で決める
-    private int fieldX;
-    private int fieldY;
-    private int fieldWidth;
-    private int fieldHeight;
+    private final GanKuraUi.Viewport viewport = new GanKuraUi.Viewport();
+
+    private int winX, winY, winW, winH;
+    private int closeBtnX, closeBtnY;
+    private int fieldX, fieldY, fieldW, fieldH;
     private int hueX;
-    private int swatchesX;
-    private int swatchesY;
-    private int swatchesPerRow;
-    private int previewX;
-    private int previewY;
-    private int previewWidth;
+    private int sliderX, sliderY, sliderW, sliderTrackX, sliderTrackW;
+    private int hexX, hexY, hexW;
+    private int previewX, previewY, previewW;
+    private int swatchesX, swatchesY, swatchesPerRow;
+    private int applyX, cancelX, footerBtnY, footerBtnW;
 
     private EditBox hexBox;
+    private boolean hexInvalid;
     private boolean draggingField;
     private boolean draggingHue;
-    // 画面側から16進の欄を書き換えている間だけ立てる。入力欄の反応と取り合いにならないようにする
+    private boolean draggingAlpha;
     private boolean updatingHex;
 
     public ColorPickerScreen(Screen parent, int rgb, int fillAlpha, Result result) {
-        super(Component.literal("Pick a color"));
+        super(Component.literal("Pick Color"));
         this.parent = parent;
         this.result = result;
         this.fillAlpha = Math.clamp(fillAlpha, 0, 255);
@@ -80,275 +75,352 @@ public class ColorPickerScreen extends Screen {
 
     @Override
     protected void init() {
-        int centerX = width / 2;
-        // 一番横幅を食う色見本の行が収まる幅を先に決め、他はそれに合わせる
-        int contentWidth = Math.min(width - 16, MAX_FIELD_WIDTH + 8 + HUE_WIDTH);
-        swatchesPerRow = Math.max(1, (contentWidth + SWATCH_GAP) / (SWATCH_SIZE + SWATCH_GAP));
+        int contentW = 224;
+        swatchesPerRow = Math.max(1, (contentW + SWATCH_GAP) / (SWATCH_SIZE + SWATCH_GAP));
         int swatchRows = (ColorPalette.colors().size() + swatchesPerRow - 1) / swatchesPerRow;
+        int swatchesH = swatchRows * (SWATCH_SIZE + SWATCH_GAP) - SWATCH_GAP;
 
-        fieldX = centerX - contentWidth / 2;
-        fieldWidth = contentWidth - 8 - HUE_WIDTH;
-        hueX = fieldX + fieldWidth + 8;
-        swatchesX = fieldX;
+        fieldH = 104;
+        winW = contentW + 24;
+        winH = GanKuraUi.HEADER_H + 10 + fieldH + 8 + 18 + 6 + 18 + 14 + swatchesH + 10 + 20 + 10;
+        viewport.update(width, height, winW, winH, 8);
+        winX = 0;
+        winY = 0;
 
-        // 下の行から順に位置を決め、余った高さを彩度/明度の面に回す
-        int buttonsY = height - 28;
-        swatchesY = buttonsY - 10 - (swatchRows * (SWATCH_SIZE + SWATCH_GAP) - SWATCH_GAP);
-        int hexY = swatchesY - 12 - WIDGET_HEIGHT;
-        int sliderY = hexY - 6 - WIDGET_HEIGHT;
-        fieldY = 26;
-        fieldHeight = Math.clamp(sliderY - 6 - fieldY, MIN_FIELD_HEIGHT, MAX_FIELD_HEIGHT);
+        closeBtnX = winX + winW - 24;
+        closeBtnY = winY + 6;
 
-        addRenderableWidget(new AlphaSlider(fieldX, sliderY, contentWidth));
+        int innerX = winX + 12;
+        fieldX = innerX;
+        fieldY = winY + GanKuraUi.HEADER_H + 10;
+        fieldW = contentW - 8 - HUE_WIDTH;
+        hueX = fieldX + fieldW + 8;
 
-        int hexWidth = Math.min(80, contentWidth / 2 - 4);
-        previewX = fieldX + hexWidth + 8;
+        sliderX = innerX;
+        sliderY = fieldY + fieldH + 8;
+        sliderW = contentW;
+        sliderTrackX = sliderX + 46;
+        sliderTrackW = Math.max(40, sliderW - 46 - 34);
+
+        hexX = innerX;
+        hexY = sliderY + 24;
+        hexW = Math.min(76, contentW / 2 - 4);
+        previewX = hexX + hexW + 6;
         previewY = hexY;
-        previewWidth = contentWidth - hexWidth - 8;
+        previewW = contentW - hexW - 6;
 
-        hexBox = new EditBox(font, fieldX, hexY, hexWidth, WIDGET_HEIGHT, Component.literal("Color"));
+        swatchesX = innerX;
+        swatchesY = hexY + 32;
+
+        footerBtnY = swatchesY + swatchesH + 10;
+        footerBtnW = (contentW - 6) / 2;
+        applyX = innerX;
+        cancelX = innerX + footerBtnW + 6;
+
+        hexBox = new EditBox(font, hexX + 5, hexY + 5, hexW - 10, 12, Component.literal("Hex"));
+        hexBox.setBordered(false);
         hexBox.setMaxLength(7);
+        hexBox.setTextColor(GanKuraUi.TEXT_PRIMARY);
         hexBox.setValue(ColorPalette.toHex(rgb()));
         hexBox.setResponder(text -> {
             if (updatingHex) return;
-
             Integer color = ColorPalette.parse(text);
             if (color == null) {
+                hexInvalid = true;
                 hexBox.setTextColor(INVALID_COLOR);
             } else {
-                hexBox.setTextColor(EditBox.DEFAULT_TEXT_COLOR);
+                hexInvalid = false;
+                hexBox.setTextColor(GanKuraUi.TEXT_PRIMARY);
                 setColor(color);
             }
         });
         addRenderableWidget(hexBox);
-
-        int buttonWidth = Math.min(100, contentWidth / 2 - 4);
-        addRenderableWidget(Button.builder(Component.literal("Done"), button -> {
-            result.apply(rgb(), fillAlpha);
-            onClose();
-        }).bounds(centerX - buttonWidth - 4, buttonsY, buttonWidth, WIDGET_HEIGHT).build());
-
-        addRenderableWidget(Button.builder(Component.literal("Cancel"), button -> onClose())
-                .bounds(centerX + 4, buttonsY, buttonWidth, WIDGET_HEIGHT).build());
     }
 
     private void refreshHex() {
         if (hexBox != null) {
             updatingHex = true;
+            hexInvalid = false;
             hexBox.setValue(ColorPalette.toHex(rgb()));
-            hexBox.setTextColor(EditBox.DEFAULT_TEXT_COLOR);
+            hexBox.setTextColor(GanKuraUi.TEXT_PRIMARY);
             updatingHex = false;
         }
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        // フルスクリーン背景は extractRenderState 冒頭で Viewport の外側に描画する
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        GanKuraUi.drawBackdrop(graphics, width, height);
+        int vx = viewport.toVirtualXi(mouseX);
+        int vy = viewport.toVirtualYi(mouseY);
+
+        viewport.push(graphics);
+        GanKuraUi.drawWindowShell(graphics, winX, winY, winW, winH, 0);
+        GanKuraUi.drawHeaderTitle(graphics, font, winX, winY, "Pick Color");
+        GanKuraUi.drawCloseButton(graphics, closeBtnX, closeBtnY, vx, vy);
+
+        drawSaturationValueField(graphics, vx, vy);
+        drawHueBar(graphics, vx, vy);
+        drawAlphaSlider(graphics, vx, vy);
+        drawHexAndPreview(graphics);
+        drawSwatches(graphics, vx, vy);
+
+        GanKuraUi.drawActionPill(graphics, font, applyX, footerBtnY, footerBtnW, 18,
+                "Apply", GanKuraUi.BRAND_ICE, true, true, vx, vy);
+        GanKuraUi.drawActionPill(graphics, font, cancelX, footerBtnY, footerBtnW, 18,
+                "Cancel", GanKuraUi.TEXT_SECONDARY, false, true, vx, vy);
+
+        super.extractRenderState(graphics, vx, vy, partialTick);
+        viewport.pop(graphics);
+    }
+
+    private void drawSaturationValueField(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (GanKuraUi.inside(mouseX, mouseY, fieldX, fieldY, fieldW, fieldH) || draggingField) {
+            graphics.requestCursor(CursorTypes.POINTING_HAND);
+        }
+
+        for (int i = 0; i < fieldW; i++) {
+            float colSat = (float) i / Math.max(1, fieldW - 1);
+            int top = 0xFF000000 | Mth.hsvToRgb(hue, colSat, 1.0F);
+            graphics.fillGradient(fieldX + i, fieldY, fieldX + i + 1, fieldY + fieldH, top, 0xFF000000);
+        }
+        graphics.outline(fieldX - 1, fieldY - 1, fieldW + 2, fieldH + 2, GanKuraUi.BORDER_STRONG);
+
+        int mx = fieldX + Math.round(saturation * (fieldW - 1));
+        int my = fieldY + Math.round((1.0F - brightness) * (fieldH - 1));
+        graphics.outline(mx - 4, my - 4, 9, 9, 0xFF000000);
+        graphics.outline(mx - 3, my - 3, 7, 7, 0xFFFFFFFF);
+    }
+
+    private void drawHueBar(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        if (GanKuraUi.inside(mouseX, mouseY, hueX, fieldY, HUE_WIDTH, fieldH) || draggingHue) {
+            graphics.requestCursor(CursorTypes.POINTING_HAND);
+        }
+
+        int segments = 6;
+        for (int i = 0; i < segments; i++) {
+            int top = 0xFF000000 | Mth.hsvToRgb((float) i / segments, 1.0F, 1.0F);
+            int bottom = 0xFF000000 | Mth.hsvToRgb((float) (i + 1) / segments, 1.0F, 1.0F);
+            int y0 = fieldY + fieldH * i / segments;
+            int y1 = fieldY + fieldH * (i + 1) / segments;
+            graphics.fillGradient(hueX, y0, hueX + HUE_WIDTH, y1, top, bottom);
+        }
+        graphics.outline(hueX - 1, fieldY - 1, HUE_WIDTH + 2, fieldH + 2, GanKuraUi.BORDER_STRONG);
+
+        int my = fieldY + Math.round(hue * (fieldH - 1));
+        graphics.fill(hueX - 2, my - 1, hueX + HUE_WIDTH + 2, my + 2, 0xFF000000);
+        graphics.fill(hueX - 1, my, hueX + HUE_WIDTH + 1, my + 1, 0xFFFFFFFF);
+    }
+
+    private void drawAlphaSlider(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        boolean hovered = GanKuraUi.inside(mouseX, mouseY, sliderX, sliderY, sliderW, 18) || draggingAlpha;
+        if (hovered) {
+            graphics.requestCursor(CursorTypes.POINTING_HAND);
+        }
+
+        GanKuraUi.fillRounded(graphics, sliderX, sliderY, sliderW, 18, GanKuraUi.INPUT_BG);
+        GanKuraUi.outlineRounded(graphics, sliderX, sliderY, sliderW, 18,
+                draggingAlpha ? GanKuraUi.BRAND_ICE : (hovered ? GanKuraUi.BRAND_STEEL : GanKuraUi.BORDER_SUBTLE));
+
+        graphics.text(font, Component.literal("Opacity"), sliderX + 6, sliderY + 5, GanKuraUi.TEXT_SECONDARY, false);
+
+        float ratio = fillAlpha / 255.0F;
+        int trackY = sliderY + 8;
+        int fillW = Math.round(sliderTrackW * ratio);
+        int accent = 0xFF000000 | rgb();
+        graphics.fill(sliderTrackX, trackY, sliderTrackX + sliderTrackW, trackY + 2, 0xFF232E45);
+        if (fillW > 0) {
+            graphics.fill(sliderTrackX, trackY, sliderTrackX + fillW, trackY + 2, accent);
+        }
+
+        int knobX = sliderTrackX + fillW - 3;
+        GanKuraUi.fillRounded(graphics, knobX, sliderY + 5, 6, 8, draggingAlpha ? 0xFFFFFFFF : GanKuraUi.BRAND_ICE);
+
+        String pct = Math.round(ratio * 100.0F) + "%";
+        int pctW = font.width(pct);
+        graphics.text(font, Component.literal(pct), sliderX + sliderW - pctW - 6, sliderY + 5,
+                GanKuraUi.TEXT_PRIMARY, false);
+    }
+
+    private void drawHexAndPreview(GuiGraphicsExtractor graphics) {
+        boolean hexFocused = getFocused() == hexBox;
+        GanKuraUi.fillRounded(graphics, hexX, hexY, hexW, 18, GanKuraUi.INPUT_BG);
+        GanKuraUi.outlineRounded(graphics, hexX, hexY, hexW, 18,
+                hexInvalid ? GanKuraUi.ACCENT_RED : (hexFocused ? GanKuraUi.BRAND_ICE : GanKuraUi.BORDER_SUBTLE));
+
+        // 明暗2分割の下地＋半透明塗りつぶしプレビュー
+        int half = previewW / 2;
+        graphics.fill(previewX + 1, previewY + 1, previewX + half, previewY + 17, 0xFFD8DEE9);
+        graphics.fill(previewX + half, previewY + 1, previewX + previewW - 1, previewY + 17, 0xFF1F2430);
+        graphics.fill(previewX + 1, previewY + 1, previewX + previewW - 1, previewY + 17, (fillAlpha << 24) | rgb());
+        GanKuraUi.outlineRounded(graphics, previewX, previewY, previewW, 18, 0xFF000000 | rgb());
+    }
+
+    private void drawSwatches(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        graphics.text(font, Component.literal("PRESETS"), swatchesX, swatchesY - 10, GanKuraUi.TEXT_MUTED, false);
+
+        List<Integer> colors = ColorPalette.colors();
+        int currentRgb = rgb();
+        for (int i = 0; i < colors.size(); i++) {
+            int x = swatchesX + (i % swatchesPerRow) * (SWATCH_SIZE + SWATCH_GAP);
+            int y = swatchesY + (i / swatchesPerRow) * (SWATCH_SIZE + SWATCH_GAP);
+            int c = colors.get(i);
+            boolean hover = GanKuraUi.inside(mouseX, mouseY, x, y, SWATCH_SIZE, SWATCH_SIZE);
+            if (hover) {
+                graphics.requestCursor(CursorTypes.POINTING_HAND);
+            }
+            GanKuraUi.fillRounded(graphics, x, y, SWATCH_SIZE, SWATCH_SIZE, 0xFF000000 | c);
+            int border = (hover || c == currentRgb) ? 0xFFFFFFFF : GanKuraUi.BORDER_SUBTLE;
+            GanKuraUi.outlineRounded(graphics, x, y, SWATCH_SIZE, SWATCH_SIZE, border);
+        }
+    }
+
+    @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
+        MouseButtonEvent vEvent = viewport.toVirtual(event);
+        double mouseX = vEvent.x();
+        double mouseY = vEvent.y();
 
-        double mouseX = event.x();
-        double mouseY = event.y();
+        if (vEvent.input() != InputConstants.MOUSE_BUTTON_LEFT) {
+            return super.mouseClicked(vEvent, doubleClick);
+        }
 
-        if (inside(mouseX, mouseY, fieldX, fieldY, fieldWidth, fieldHeight)) {
+        if (GanKuraUi.inside(mouseX, mouseY, closeBtnX, closeBtnY, 18, 18)
+                || GanKuraUi.inside(mouseX, mouseY, cancelX, footerBtnY, footerBtnW, 18)) {
+            GanKuraUi.playClick(minecraft);
+            onClose();
+            return true;
+        }
+
+        if (GanKuraUi.inside(mouseX, mouseY, applyX, footerBtnY, footerBtnW, 18)) {
+            GanKuraUi.playClick(minecraft);
+            result.apply(rgb(), fillAlpha);
+            onClose();
+            return true;
+        }
+
+        if (GanKuraUi.inside(mouseX, mouseY, hexX, hexY, hexW, 18)) {
+            setFocused(hexBox);
+            hexBox.mouseClicked(vEvent, doubleClick);
+            return true;
+        }
+        setFocused(null);
+
+        if (GanKuraUi.inside(mouseX, mouseY, fieldX, fieldY, fieldW, fieldH)) {
             draggingField = true;
             pickFromField(mouseX, mouseY);
             return true;
         }
-
-        if (inside(mouseX, mouseY, hueX, fieldY, HUE_WIDTH, fieldHeight)) {
+        if (GanKuraUi.inside(mouseX, mouseY, hueX, fieldY, HUE_WIDTH, fieldH)) {
             draggingHue = true;
             pickFromHueBar(mouseY);
+            return true;
+        }
+        if (GanKuraUi.inside(mouseX, mouseY, sliderX, sliderY, sliderW, 18)) {
+            draggingAlpha = true;
+            pickAlpha(mouseX);
             return true;
         }
 
         int swatch = swatchAt(mouseX, mouseY);
         if (swatch >= 0) {
+            GanKuraUi.playClick(minecraft);
             setColor(ColorPalette.colors().get(swatch));
             refreshHex();
             return true;
         }
 
-        return false;
+        return super.mouseClicked(vEvent, doubleClick);
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        MouseButtonEvent vEvent = viewport.toVirtual(event);
         if (draggingField) {
-            pickFromField(event.x(), event.y());
+            pickFromField(vEvent.x(), vEvent.y());
             return true;
         }
-
         if (draggingHue) {
-            pickFromHueBar(event.y());
+            pickFromHueBar(vEvent.y());
             return true;
         }
-
-        return super.mouseDragged(event, dragX, dragY);
+        if (draggingAlpha) {
+            pickAlpha(vEvent.x());
+            return true;
+        }
+        return super.mouseDragged(vEvent, dragX / viewport.scale, dragY / viewport.scale);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         draggingField = false;
         draggingHue = false;
-        return super.mouseReleased(event);
+        draggingAlpha = false;
+        return super.mouseReleased(viewport.toVirtual(event));
     }
 
     private void pickFromField(double mouseX, double mouseY) {
-        saturation = Math.clamp((float) (mouseX - fieldX) / (fieldWidth - 1), 0.0F, 1.0F);
-        brightness = 1.0F - Math.clamp((float) (mouseY - fieldY) / (fieldHeight - 1), 0.0F, 1.0F);
+        saturation = Math.clamp((float) (mouseX - fieldX) / Math.max(1, fieldW - 1), 0.0F, 1.0F);
+        brightness = 1.0F - Math.clamp((float) (mouseY - fieldY) / Math.max(1, fieldH - 1), 0.0F, 1.0F);
         refreshHex();
     }
 
     private void pickFromHueBar(double mouseY) {
-        hue = Math.clamp((float) (mouseY - fieldY) / (fieldHeight - 1), 0.0F, 1.0F);
+        hue = Math.clamp((float) (mouseY - fieldY) / Math.max(1, fieldH - 1), 0.0F, 1.0F);
         refreshHex();
+    }
+
+    private void pickAlpha(double mouseX) {
+        float ratio = Math.clamp((float) (mouseX - sliderTrackX) / Math.max(1, sliderTrackW), 0.0F, 1.0F);
+        fillAlpha = Math.round(ratio * 255.0F);
     }
 
     private int swatchAt(double mouseX, double mouseY) {
         int cell = SWATCH_SIZE + SWATCH_GAP;
-        int column = (int) (mouseX - swatchesX) / cell;
+        int col = (int) (mouseX - swatchesX) / cell;
         int row = (int) (mouseY - swatchesY) / cell;
-
-        if (mouseX < swatchesX || mouseY < swatchesY || column >= swatchesPerRow) return -1;
-
-        // 見本と見本の隙間を押しても選んだことにはしない
+        if (mouseX < swatchesX || mouseY < swatchesY || col >= swatchesPerRow) return -1;
         if ((int) (mouseX - swatchesX) % cell >= SWATCH_SIZE || (int) (mouseY - swatchesY) % cell >= SWATCH_SIZE) {
             return -1;
         }
-
-        int index = row * swatchesPerRow + column;
-        return index < ColorPalette.colors().size() ? index : -1;
+        int idx = row * swatchesPerRow + col;
+        return idx < ColorPalette.colors().size() ? idx : -1;
     }
 
-    private static boolean inside(double mouseX, double mouseY, int x, int y, int width, int height) {
-        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
-    }
+    private static float[] toHsv(int rgb) {
+        float red = ((rgb >> 16) & 0xFF) / 255.0F;
+        float green = ((rgb >> 8) & 0xFF) / 255.0F;
+        float blue = (rgb & 0xFF) / 255.0F;
+        float max = Math.max(red, Math.max(green, blue));
+        float min = Math.min(red, Math.min(green, blue));
+        float delta = max - min;
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-
-        int centerX = width / 2;
-        graphics.centeredText(font, title, centerX, 12, 0xFFFFFFFF);
-
-        drawSaturationValueField(graphics);
-        drawHueBar(graphics);
-        drawSwatches(graphics);
-        drawPreview(graphics);
-
-        graphics.text(font, Component.literal("Presets"), swatchesX, swatchesY - 11, LABEL_COLOR);
-    }
-
-    // 1ピクセル幅の縦グラデーションを横に並べる。左右が彩度、上下が明度
-    private void drawSaturationValueField(GuiGraphicsExtractor graphics) {
-        for (int i = 0; i < fieldWidth; i++) {
-            float columnSaturation = (float) i / (fieldWidth - 1);
-            int top = 0xFF000000 | Mth.hsvToRgb(hue, columnSaturation, 1.0F);
-            graphics.fillGradient(fieldX + i, fieldY, fieldX + i + 1, fieldY + fieldHeight, top, 0xFF000000);
+        float h = 0.0F;
+        if (delta > 0.0F) {
+            if (max == red) h = ((green - blue) / delta) % 6.0F;
+            else if (max == green) h = (blue - red) / delta + 2.0F;
+            else h = (red - green) / delta + 4.0F;
+            h /= 6.0F;
+            if (h < 0.0F) h += 1.0F;
         }
-
-        graphics.outline(fieldX - 1, fieldY - 1, fieldWidth + 2, fieldHeight + 2, 0xFF000000);
-
-        int markerX = fieldX + Math.round(saturation * (fieldWidth - 1));
-        int markerY = fieldY + Math.round((1.0F - brightness) * (fieldHeight - 1));
-        graphics.outline(markerX - 4, markerY - 4, 9, 9, MARKER_SHADOW);
-        graphics.outline(markerX - 3, markerY - 3, 7, 7, MARKER_COLOR);
-    }
-
-    private void drawHueBar(GuiGraphicsExtractor graphics) {
-        int segments = 6;
-
-        for (int i = 0; i < segments; i++) {
-            int top = 0xFF000000 | Mth.hsvToRgb((float) i / segments, 1.0F, 1.0F);
-            int bottom = 0xFF000000 | Mth.hsvToRgb((float) (i + 1) / segments, 1.0F, 1.0F);
-            int y0 = fieldY + fieldHeight * i / segments;
-            int y1 = fieldY + fieldHeight * (i + 1) / segments;
-            graphics.fillGradient(hueX, y0, hueX + HUE_WIDTH, y1, top, bottom);
-        }
-
-        graphics.outline(hueX - 1, fieldY - 1, HUE_WIDTH + 2, fieldHeight + 2, 0xFF000000);
-
-        int markerY = fieldY + Math.round(hue * (fieldHeight - 1));
-        graphics.fill(hueX - 2, markerY - 1, hueX + HUE_WIDTH + 2, markerY + 2, MARKER_SHADOW);
-        graphics.fill(hueX - 1, markerY, hueX + HUE_WIDTH + 1, markerY + 1, MARKER_COLOR);
-    }
-
-    private void drawSwatches(GuiGraphicsExtractor graphics) {
-        List<Integer> colors = ColorPalette.colors();
-
-        for (int i = 0; i < colors.size(); i++) {
-            int x = swatchesX + (i % swatchesPerRow) * (SWATCH_SIZE + SWATCH_GAP);
-            int y = swatchesY + (i / swatchesPerRow) * (SWATCH_SIZE + SWATCH_GAP);
-            graphics.fill(x, y, x + SWATCH_SIZE, y + SWATCH_SIZE, 0xFF000000 | colors.get(i));
-            graphics.outline(x, y, SWATCH_SIZE, SWATCH_SIZE, 0xFF000000);
-        }
-    }
-
-    // 明るい下地と暗い下地の上に重ねて、塗りつぶしの濃さを見比べられるようにする
-    private void drawPreview(GuiGraphicsExtractor graphics) {
-        int right = previewX + previewWidth;
-        int bottom = previewY + WIDGET_HEIGHT;
-
-        graphics.fill(previewX, previewY, previewX + previewWidth / 2, bottom, 0xFFFFFFFF);
-        graphics.fill(previewX + previewWidth / 2, previewY, right, bottom, 0xFF303030);
-        graphics.fill(previewX, previewY, right, bottom, (fillAlpha << 24) | rgb());
-        graphics.outline(previewX, previewY, previewWidth, WIDGET_HEIGHT, 0xFF000000 | rgb());
+        return new float[]{h, max == 0.0F ? 0.0F : delta / max, max};
     }
 
     @Override
     public void onClose() {
         if (minecraft != null) {
             minecraft.gui.setScreen(parent);
+            return;
         }
+        super.onClose();
     }
 
     @Override
     public boolean isPauseScreen() {
         return false;
-    }
-
-    // RGB から色相・彩度・明度へ。いずれも 0〜1 で返す
-    private static float[] toHsv(int rgb) {
-        float red = ((rgb >> 16) & 0xFF) / 255.0F;
-        float green = ((rgb >> 8) & 0xFF) / 255.0F;
-        float blue = (rgb & 0xFF) / 255.0F;
-
-        float max = Math.max(red, Math.max(green, blue));
-        float min = Math.min(red, Math.min(green, blue));
-        float delta = max - min;
-
-        float hue = 0.0F;
-
-        if (delta > 0.0F) {
-            if (max == red) {
-                hue = ((green - blue) / delta) % 6.0F;
-            } else if (max == green) {
-                hue = (blue - red) / delta + 2.0F;
-            } else {
-                hue = (red - green) / delta + 4.0F;
-            }
-
-            hue /= 6.0F;
-            if (hue < 0.0F) hue += 1.0F;
-        }
-
-        return new float[]{hue, max == 0.0F ? 0.0F : delta / max, max};
-    }
-
-    private class AlphaSlider extends AbstractSliderButton {
-
-        AlphaSlider(int x, int y, int width) {
-            super(x, y, width, WIDGET_HEIGHT, Component.empty(), fillAlpha / 255.0D);
-            updateMessage();
-        }
-
-        @Override
-        protected void updateMessage() {
-            setMessage(Component.literal("Fill opacity: " + Math.round(fillAlpha * 100.0F / 255.0F) + "%"));
-        }
-
-        @Override
-        protected void applyValue() {
-            fillAlpha = (int) Math.round(value * 255.0D);
-        }
     }
 }

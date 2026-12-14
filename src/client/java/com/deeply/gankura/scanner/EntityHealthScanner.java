@@ -4,6 +4,7 @@ import com.deeply.gankura.data.CrimsonBossEntry;
 import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.handler.DragonHandler;
 import com.deeply.gankura.render.EntityHighlightManager;
 import com.deeply.gankura.util.ScoreboardUtils;
 import com.deeply.gankura.util.NotificationUtils;
@@ -68,6 +69,7 @@ public class EntityHealthScanner {
 
         // Dragonのみサイドバー由来のため、他のスキャン条件に関係なく毎tick更新する
         GameState.Dragon.health = isTheEnd ? findSidebarHealth(client, DRAGON_HP_PATTERN) : null;
+        if (isTheEnd) DragonHandler.syncFromSidebarHealth(client);
         // Golemはネームタグ優先。読めなかったときのフォールバックとして先に取得しておく
         String golemSidebarHealth = isTheEnd ? findSidebarHealth(client, PROTECTOR_HP_PATTERN) : null;
 

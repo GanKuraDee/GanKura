@@ -14,7 +14,7 @@ public class PlayerGlowingMixin {
 
     @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true, require = 0)
     private void forceBossGlowing(CallbackInfoReturnable<Boolean> cir) {
-        if (EntityHighlightManager.highlightedEntities.contains((Entity) (Object) this)) {
+        if (EntityHighlightManager.shouldHighlight((Entity) (Object) this)) {
             cir.setReturnValue(true);
         }
     }

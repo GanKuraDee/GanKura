@@ -20,7 +20,7 @@ public class EntityGlowingMixin {
 
     @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true)
     private void forceBossGlowing(CallbackInfoReturnable<Boolean> cir) {
-        if (EntityHighlightManager.highlightedEntities.contains((Entity) (Object) this)) {
+        if (EntityHighlightManager.shouldHighlight((Entity) (Object) this)) {
             cir.setReturnValue(true);
         }
     }
@@ -34,7 +34,7 @@ public class EntityGlowingMixin {
      */
     @Inject(method = "shouldRenderAtSqrDistance(D)Z", at = @At("HEAD"), cancellable = true)
     private void forceBossRenderDistance(double distanceSqr, CallbackInfoReturnable<Boolean> cir) {
-        if (EntityHighlightManager.highlightedEntities.contains((Entity) (Object) this)) {
+        if (EntityHighlightManager.shouldHighlight((Entity) (Object) this)) {
             cir.setReturnValue(true);
         }
     }
@@ -43,7 +43,7 @@ public class EntityGlowingMixin {
     private void overrideGlowingColor(CallbackInfoReturnable<Integer> cir) {
         Entity entity = (Entity) (Object) this;
 
-        if (EntityHighlightManager.highlightedEntities.contains(entity)) {
+        if (EntityHighlightManager.shouldHighlight(entity)) {
             // 同じ型でもエリア・体色・変種で色が変わるモブ(Shulker やエリア固有モブ)は、
             // 走査時に決めた色をそのまま使う
             Integer customColor = EntityHighlightManager.customGlowColors.get(entity);

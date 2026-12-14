@@ -456,6 +456,15 @@ public class GameState {
         }
     }
 
+    public static class Slayer {
+        /** サイドバーで進行中のスレイヤークエスト種別 (未受注や Boss slain! / Quest failed! の間は null) */
+        public static MobVisual.SlayerType activeQuest = null;
+
+        public static void reset() {
+            activeQuest = null;
+        }
+    }
+
     public static void resetAll() {
         Server.reset();
         Player.reset();
@@ -474,6 +483,7 @@ public class GameState {
         CrimsonDrop.reset();
         CritterSafari.reset();
         Doomspiral.reset();
+        Slayer.reset();
         // Warp のクールダウンは /warp 自体がワールド移動を伴うため、resetAll() の対象から除外する
     }
 }

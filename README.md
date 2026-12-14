@@ -131,7 +131,7 @@ Open the settings screen with `/gankura`. The sections below follow its order an
 <details>
 <summary>Mob Visuals</summary>
   
-  - Highlight, Tracer and Nameplate on the mobs picked for each area.
+  - Configure Highlight, Tracer, Nameplate, and area-specific options individually per mob from the Mob Visuals screen (`/gankura mobs`, or the button in Mob Visuals settings).
 ![Mob Visuals 1](https://cdn.modrinth.com/data/cached_images/cedfcc59352699485521d31dd54cea2fdc8c0bf5.png)
 ![Mob Visuals 2](https://cdn.modrinth.com/data/cached_images/492e5e063322ab0882b7efb41fc43e0836a90fdc.png)
 

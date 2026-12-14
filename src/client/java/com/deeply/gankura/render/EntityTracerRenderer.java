@@ -113,7 +113,7 @@ public class EntityTracerRenderer {
 
         for (Map.Entry<Entity, Integer> entry : EntityHighlightManager.tracerEntities.entrySet()) {
             Entity entity = entry.getKey();
-            if (entity.isRemoved()) continue;
+            if (EntityHighlightManager.isDeadForVisual(entity)) continue;
 
             Vec3 entityCenter = entity.getPosition(partialTicks).add(0, EntityHighlightManager.renderAnchorHeight(entity), 0);
             GizmoProperties props = Gizmos.addGizmo(
