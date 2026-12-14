@@ -1,17 +1,14 @@
 package com.deeply.gankura.data;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * Highlight / Tracer / Nameplate の対象モブ。
- * 対象はエリアごとのリスト1つで、3つの機能で共通に使う。
- * 実際に表示するかどうかは、機能ごとの全体トグルで切り替える。
+ * モブごとに Highlight / Tracer / Nameplate を個別に設定でき ({@link MobVisualStore})、
+ * さらに機能ごとの全体トグル ({@link ModConfig.MobVisuals}) との論理積で表示を決める。
  *
- * ドラッグリストの選択候補はリストの総称型(= enum の種類)から決まるため、
- * エリアごとに別の enum として定義している。共通の扱いができるよう、
- * 判定用のメソッドはこのインターフェースにまとめている。
- *
- * ドラッグリストは toString() を表示に使うため、ラベルには色コードをそのまま入れている。
+ * エリアごとに別の enum として定義し、共通の判定・カテゴリ管理はこのインターフェースにまとめている。
  * 色は Glowing の輪郭(RGB)と Tracer の線(ARGB)で別々に持つ。ARGB 側は不透明固定。
  */
 public interface MobVisual {
@@ -20,8 +17,10 @@ public interface MobVisual {
 
     int glowColorRGB();
 
-    /** このモブが属するエリアの対象リスト。エリアごとに別なので実装側で指定する */
-    List<? extends MobVisual> targets();
+    /** mob_visuals.json で使う安定した識別キー (例: "TheEnd.ZEALOT") */
+    default String storageKey() {
+        return getClass().getSimpleName() + "." + ((Enum<?>) this).name();
+    }
 
     /** 色コードを除いた表示名。ネームプレートのように色を別途付ける場合に使う */
     default String plainLabel() {
@@ -30,6 +29,15 @@ public interface MobVisual {
 
     default int tracerColorARGB() {
         return 0xFF000000 | glowColorRGB();
+    }
+
+    /**
+     * モブ単位で Highlight / Tracer / Nameplate のいずれかが有効か。
+     * 全体トグルとは切り離しているため、Sea Creature タイトルのように
+     * 対象として選んでいる種かどうかだけを判定したいときに使う。
+     */
+    default boolean isSelected() {
+        return MobVisualStore.anyFlagEnabled(this);
     }
 
     /**
@@ -54,7 +62,10 @@ public interface MobVisual {
         // Sea Creature は釣れる場所が種類ごとに決まっている。
         // どこでも釣れるものだけ ANYWHERE として素通しにする
         if (target instanceof SeaCreature seaCreature) return seaCreature.area().isHere();
-        if (target instanceof Slayer) return GameState.Server.isSkyblock();
+        if (target instanceof Slayer) {
+            if (!GameState.Server.isSkyblock()) return false;
+            return !ModConfig.MobVisuals.slayerOnlyInActiveQuest || GameState.Slayer.activeQuest != null;
+        }
         // 残りは Critter Safari の4バイオーム。バイオームの区別は座標で行う
         return GameState.Server.isSafari();
     }
@@ -74,42 +85,180 @@ public interface MobVisual {
             return false;
         }
         // 捕まえた後も見ていたい種は、名指しで残せるようにしてある
-        if (keptShown(target)) return false;
+        if (isKeepShown(target)) return false;
 
         return GameState.CritterSafari.isCaptured(target.plainLabel());
     }
 
-    /** キャプチャ済みでも消さない種として選ばれているか */
-    private static boolean keptShown(MobVisual target) {
+    /** Critter Safari の4バイオームに属するモブか */
+    static boolean isSafariMob(MobVisual target) {
+        return target instanceof SafariCavern || target instanceof SafariForest
+                || target instanceof SafariHaunted || target instanceof SafariIcy;
+    }
 
-        if (target instanceof SafariCavern cavern) return java.util.Arrays.asList(ModConfig.MobVisuals.keepShownSafariCavern).contains(cavern);
-        if (target instanceof SafariForest forest) return java.util.Arrays.asList(ModConfig.MobVisuals.keepShownSafariForest).contains(forest);
-        if (target instanceof SafariHaunted haunted) return java.util.Arrays.asList(ModConfig.MobVisuals.keepShownSafariHaunted).contains(haunted);
-        if (target instanceof SafariIcy icy) return java.util.Arrays.asList(ModConfig.MobVisuals.keepShownSafariIcy).contains(icy);
+    /** キャプチャ済みでも消さない種として選ばれているか */
+    static boolean isKeepShown(MobVisual target) {
+        if (target instanceof SafariCavern cavern) return Arrays.asList(ModConfig.MobVisuals.keepShownSafariCavern).contains(cavern);
+        if (target instanceof SafariForest forest) return Arrays.asList(ModConfig.MobVisuals.keepShownSafariForest).contains(forest);
+        if (target instanceof SafariHaunted haunted) return Arrays.asList(ModConfig.MobVisuals.keepShownSafariHaunted).contains(haunted);
+        if (target instanceof SafariIcy icy) return Arrays.asList(ModConfig.MobVisuals.keepShownSafariIcy).contains(icy);
         return false;
     }
 
-    // 対象リストに載っていて、今いるエリアのモブで、かつその機能の全体トグルが入っていれば表示する
+    /** キャプチャ済みでも表示を残す設定を切り替える (Critter Safari のみ有効) */
+    static void setKeepShown(MobVisual target, boolean keep) {
+        if (target instanceof SafariCavern cavern) {
+            ModConfig.MobVisuals.keepShownSafariCavern = updateArray(ModConfig.MobVisuals.keepShownSafariCavern, cavern, keep);
+        } else if (target instanceof SafariForest forest) {
+            ModConfig.MobVisuals.keepShownSafariForest = updateArray(ModConfig.MobVisuals.keepShownSafariForest, forest, keep);
+        } else if (target instanceof SafariHaunted haunted) {
+            ModConfig.MobVisuals.keepShownSafariHaunted = updateArray(ModConfig.MobVisuals.keepShownSafariHaunted, haunted, keep);
+        } else if (target instanceof SafariIcy icy) {
+            ModConfig.MobVisuals.keepShownSafariIcy = updateArray(ModConfig.MobVisuals.keepShownSafariIcy, icy, keep);
+        }
+    }
+
+    /** 指定したスレイヤー種別のクエスト中に Slayer Mob Visuals を有効にするか */
+    static boolean isSlayerTypeEnabled(SlayerType type) {
+        if (type == null || ModConfig.MobVisuals.enabledSlayerQuests == null) return false;
+        return Arrays.asList(ModConfig.MobVisuals.enabledSlayerQuests).contains(type);
+    }
+
+    /** 指定したスレイヤー種別の有効/無効を切り替える */
+    static void setSlayerTypeEnabled(SlayerType type, boolean enabled) {
+        if (type == null) return;
+        SlayerType[] current = ModConfig.MobVisuals.enabledSlayerQuests != null
+                ? ModConfig.MobVisuals.enabledSlayerQuests
+                : new SlayerType[0];
+        ModConfig.MobVisuals.enabledSlayerQuests = updateArray(current, type, enabled);
+    }
+
+    /**
+     * 検出した個別の Slayer Boss / Miniboss を表示してよいか判定する。
+     *   - slayerOnlyInActiveQuest: クエスト未受注の間は非表示
+     *   - slayerMatchActiveType: 受注中のスレイヤーと異なる種類のボス/ミニボスを非表示
+     *   - enabledSlayerQuests: 種別ごとの ON/OFF
+     */
+    static boolean shouldShowSlayerMob(SlayerType mobType) {
+        SlayerType active = GameState.Slayer.activeQuest;
+        if (ModConfig.MobVisuals.slayerOnlyInActiveQuest && active == null) {
+            return false;
+        }
+        if (ModConfig.MobVisuals.slayerMatchActiveType && active != null && mobType != null && mobType != active) {
+            return false;
+        }
+        if (mobType != null) {
+            return isSlayerTypeEnabled(mobType);
+        }
+        return active == null || isSlayerTypeEnabled(active);
+    }
+
+    private static <T> T[] updateArray(T[] array, T item, boolean present) {
+        java.util.List<T> list = new java.util.ArrayList<>(Arrays.asList(array));
+        if (present) {
+            if (!list.contains(item)) list.add(item);
+        } else {
+            list.remove(item);
+        }
+        return list.toArray(Arrays.copyOf(array, list.size()));
+    }
+
+    // モブ個別設定と機能ごとの全体トグルの両方が ON で、今いるエリアのモブであれば表示する
     default boolean highlight() {
-        return ModConfig.MobVisuals.enableHighlight && shown(this);
+        return ModConfig.MobVisuals.enableHighlight
+                && MobVisualStore.highlight(this)
+                && visibleNow(this);
     }
 
     default boolean tracer() {
-        return ModConfig.MobVisuals.enableTracer && shown(this);
+        return ModConfig.MobVisuals.enableTracer
+                && MobVisualStore.tracer(this)
+                && visibleNow(this);
     }
 
     default boolean nameplate() {
-        return ModConfig.MobVisuals.enableNameplate && shown(this);
+        return ModConfig.MobVisuals.enableNameplate
+                && MobVisualStore.nameplate(this)
+                && visibleNow(this);
     }
 
-    // 機能の全体トグル以外の、3機能に共通する表示条件
-    private static boolean shown(MobVisual target) {
-        return inOwnArea(target) && target.targets().contains(target) && !hiddenAsCaptured(target);
+    // エリアとキャプチャ済み除外の、3機能に共通する環境条件
+    private static boolean visibleNow(MobVisual target) {
+        return inOwnArea(target) && !hiddenAsCaptured(target);
     }
 
     /** どれか1つでも有効なら、そのモブを探す必要がある */
     default boolean anyEnabled() {
         return highlight() || tracer() || nameplate();
+    }
+
+    /** Mob Visuals 画面や旧設定移行で使うカテゴリ一覧 */
+    enum Category {
+        THE_END("The End", "targetsTheEnd", TheEnd.values()),
+        SPIDERS_DEN("Spider's Den", "targetsSpidersDen", SpidersDen.values()),
+        CRIMSON_ISLE("Crimson Isle", "targetsCrimsonIsle", CrimsonIsle.values()),
+        CRYSTAL_HOLLOWS("Crystal Hollows", "targetsCrystalHollows", CrystalHollows.values()),
+        MOONGLADE_MARSH("Moonglade Marsh", "targetsMoongladeMarsh", MoongladeMarsh.values()),
+        TORRHUS_CANYON("Torrhus Canyon", "targetsTorrhusCanyon", TorrhusCanyon.values()),
+        LOTUS_ATOLL("Lotus Atoll", "targetsLotusAtoll", LotusAtoll.values()),
+        GLACITE_MINESHAFT("Glacite Mineshaft", "targetsGlaciteMineshaft", GlaciteMineshaft.values()),
+        GARDEN("Garden", "targetsGarden", Garden.values()),
+        SAFARI_CAVERN("Safari: Cavern", "targetsSafariCavern", SafariCavern.values()),
+        SAFARI_FOREST("Safari: Forest", "targetsSafariForest", SafariForest.values()),
+        SAFARI_HAUNTED("Safari: Haunted", "targetsSafariHaunted", SafariHaunted.values()),
+        SAFARI_ICY("Safari: Icy", "targetsSafariIcy", SafariIcy.values()),
+        SEA_CREATURE("Sea Creatures", "targetsSeaCreature", SeaCreature.values()),
+        SLAYER("Slayer", "targetsSlayer", Slayer.values());
+
+        private final String displayName;
+        private final String legacyConfigKey;
+        private final List<MobVisual> mobs;
+
+        Category(String displayName, String legacyConfigKey, MobVisual[] mobs) {
+            this.displayName = displayName;
+            this.legacyConfigKey = legacyConfigKey;
+            this.mobs = List.copyOf(Arrays.asList(mobs));
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        public String legacyConfigKey() {
+            return legacyConfigKey;
+        }
+
+        public boolean isSafari() {
+            return this == SAFARI_CAVERN || this == SAFARI_FOREST
+                    || this == SAFARI_HAUNTED || this == SAFARI_ICY;
+        }
+
+        public List<MobVisual> mobs() {
+            return mobs;
+        }
+
+        public MobVisual findByEnumName(String name) {
+            if (name == null) return null;
+            for (MobVisual mob : mobs) {
+                if (((Enum<?>) mob).name().equals(name)) return mob;
+            }
+            return null;
+        }
+
+        /** プレイヤーが現在いる SkyBlock エリアに対応するカテゴリを返す */
+        public static Category currentAreaOrDefault() {
+            if (GameState.Server.isTheEnd()) return THE_END;
+            if (GameState.Server.isSpidersDen()) return SPIDERS_DEN;
+            if (GameState.Server.isCrimsonIsle()) return CRIMSON_ISLE;
+            if (GameState.Server.isCrystalHollows()) return CRYSTAL_HOLLOWS;
+            if (GameState.Server.isMoongladeMarsh()) return MOONGLADE_MARSH;
+            if (GameState.Server.isTorrhusCanyon() || GameState.Server.isTorrhusHeights()) return TORRHUS_CANYON;
+            if (GameState.Server.isLotusAtoll()) return LOTUS_ATOLL;
+            if (GameState.Server.isMineshaft()) return GLACITE_MINESHAFT;
+            if (GameState.Server.isGarden()) return GARDEN;
+            if (GameState.Server.isSafari()) return SAFARI_CAVERN;
+            return THE_END;
+        }
     }
 
     /** The End のモブ */
@@ -136,11 +285,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<TheEnd> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsTheEnd);
         }
 
         @Override
@@ -171,11 +315,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<SpidersDen> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSpidersDen);
         }
 
         @Override
@@ -216,11 +355,6 @@ public interface MobVisual {
         }
 
         @Override
-        public List<CrimsonIsle> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsCrimsonIsle);
-        }
-
-        @Override
         public String toString() {
             return label;
         }
@@ -246,11 +380,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<CrystalHollows> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsCrystalHollows);
         }
 
         @Override
@@ -290,11 +419,6 @@ public interface MobVisual {
         }
 
         @Override
-        public List<SafariCavern> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSafariCavern);
-        }
-
-        @Override
         public String toString() {
             return label;
         }
@@ -328,11 +452,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<SafariForest> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSafariForest);
         }
 
         @Override
@@ -373,11 +492,6 @@ public interface MobVisual {
         }
 
         @Override
-        public List<SafariHaunted> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSafariHaunted);
-        }
-
-        @Override
         public String toString() {
             return label;
         }
@@ -411,11 +525,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<SafariIcy> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSafariIcy);
         }
 
         @Override
@@ -469,11 +578,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<MoongladeMarsh> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsMoongladeMarsh);
         }
 
         @Override
@@ -531,11 +635,6 @@ public interface MobVisual {
         }
 
         @Override
-        public List<TorrhusCanyon> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsTorrhusCanyon);
-        }
-
-        @Override
         public String toString() {
             return label;
         }
@@ -587,11 +686,6 @@ public interface MobVisual {
         }
 
         @Override
-        public List<LotusAtoll> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsLotusAtoll);
-        }
-
-        @Override
         public String toString() {
             return label;
         }
@@ -621,11 +715,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<GlaciteMineshaft> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsGlaciteMineshaft);
         }
 
         @Override
@@ -674,11 +763,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<Garden> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsGarden);
         }
 
         @Override
@@ -779,13 +863,59 @@ public interface MobVisual {
         }
 
         @Override
-        public List<SeaCreature> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSeaCreature);
-        }
-
-        @Override
         public String toString() {
             return label;
+        }
+    }
+
+    /** サイドバーやモブのネームタグから判別するスレイヤーの種類 */
+    enum SlayerType {
+        REVENANT("Revenant", 0xFF4ADE80,
+                new String[]{"Revenant", "Atoned"}),
+        TARANTULA("Tarantula", 0xFFF87171,
+                new String[]{"Tarantula", "Broodfather", "Conjoined Brood", "Primordial"}),
+        SVEN("Sven", 0xFFE2E8F0,
+                new String[]{"Sven", "Packmaster", "Pack Enforcer", "Follower Soul", "Alpha Soul", "Enforcer Soul"}),
+        VOIDGLOOM("Voidgloom", 0xFFC084FC,
+                new String[]{"Voidgloom", "Voidling", "Voidcrazed"}),
+        INFERNO("Inferno", 0xFFFB923C,
+                new String[]{"Inferno", "Demonlord", "Flare Demon", "Kindleheart", "Burningsoul"}),
+        RIFTSTALKER("Riftstalker", 0xFFF43F5E,
+                new String[]{"Riftstalker", "Bloodfiend"});
+
+        private final String displayName;
+        private final int accentColorARGB;
+        private final String[] keywords;
+
+        SlayerType(String displayName, int accentColorARGB, String[] keywords) {
+            this.displayName = displayName;
+            this.accentColorARGB = accentColorARGB;
+            this.keywords = keywords;
+        }
+
+        public String displayName() {
+            return displayName;
+        }
+
+        public int accentColorARGB() {
+            return accentColorARGB;
+        }
+
+        public static SlayerType fromSidebarBossLine(String plainLine) {
+            return fromText(plainLine);
+        }
+
+        /** ボス・ミニボスのネームタグ文字列からスレイヤー種別を推定する */
+        public static SlayerType fromText(String plainText) {
+            if (plainText == null || plainText.isEmpty()) return null;
+            for (SlayerType type : values()) {
+                for (String keyword : type.keywords) {
+                    if (ModConstants.containsIgnoreCase(plainText, keyword)) {
+                        return type;
+                    }
+                }
+            }
+            return null;
         }
     }
 
@@ -810,11 +940,6 @@ public interface MobVisual {
         @Override
         public int glowColorRGB() {
             return glowColorRGB;
-        }
-
-        @Override
-        public List<Slayer> targets() {
-            return java.util.Arrays.asList(ModConfig.MobVisuals.targetsSlayer);
         }
 
         @Override

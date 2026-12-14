@@ -1,8 +1,10 @@
 package com.deeply.gankura.data;
 
 import com.deeply.gankura.gui.InventoryButtonEditorScreen;
+import com.deeply.gankura.gui.MobVisualsScreen;
 import com.deeply.gankura.gui.WaypointScreen;
 import com.deeply.gankura.render.HudEditorScreen;
+import com.deeply.gankura.util.NotificationUtils;
 import com.teamresourceful.resourcefulconfig.api.annotations.Category;
 import com.teamresourceful.resourcefulconfig.api.annotations.Comment;
 import com.teamresourceful.resourcefulconfig.api.annotations.Config;
@@ -57,8 +59,9 @@ public final class ModConfig {
      *   1 → 2: ブロックのパーティクルを消す2項目を Misc から Mining へ移した
      *   2 → 3: 新規レアドロップ追加に伴い Tracked Drops の3項目を一度だけ初期値(全項目)へ戻した
      *   3 → 4: ドロップから廃止された Golem Pet を trackedGolemDrops から取り除く
+     *   4 → 5: Mob Visuals の targets* 配列をモブ個別設定 (mob_visuals.json) へ移行する
      */
-    public static final int CONFIG_VERSION = 4;
+    public static final int CONFIG_VERSION = 5;
 
     /** ResourcefulConfig はキー未割り当てを 0 で表す（MoulConfig の -1 に相当） */
     public static final int KEY_NONE = 0;
@@ -87,6 +90,7 @@ public final class ModConfig {
 
     /** 起動時に一度だけ呼ぶ。旧 MoulConfig 形式が残っていれば先に取り込む */
     public static void load() {
+        MobVisualStore.load();
         LegacyConfigMigration.run();
         CONFIGURATOR.register(ModConfig.class, ModConfig::patch);
         InventoryButtonStore.load();
@@ -95,6 +99,7 @@ public final class ModConfig {
     public static void save() {
         CONFIGURATOR.saveConfig(ModConfig.class);
         InventoryButtonStore.save();
+        MobVisualStore.save();
     }
 
     /** 古い版の設定ファイルを、今の置き場所に合わせて書き換える */
@@ -106,6 +111,17 @@ public final class ModConfig {
                 "hideBlockBreakParticles", "hideMiningParticles"));
         event.register(2, ModConfig::resetTrackedDrops);
         event.register(3, ModConfig::removeArchivedGolemPets);
+        event.register(4, ModConfig::migrateMobVisualTargets);
+    }
+
+    /** 旧 targets* 配列を mob_visuals.json へ自動移行し、不要になったキーを取り除く */
+    private static JsonObject migrateMobVisualTargets(JsonObject json) {
+        if (!(json.get("mobVisuals") instanceof JsonObject mobVisuals)) return json;
+        MobVisualStore.importLegacyTargets(mobVisuals);
+        for (MobVisual.Category category : MobVisual.Category.values()) {
+            mobVisuals.remove(category.legacyConfigKey());
+        }
+        return json;
     }
 
     /** 廃止された Golem Pet の列挙値を旧設定の trackedGolemDrops から取り除く */
@@ -197,6 +213,17 @@ public final class ModConfig {
         @ConfigEntry(id = "enableCocoonCatchTitle", translation = "gankura.config.combat.enableCocoonCatchTitle")
         @Comment(value = "Shows a title when you cocoon a mob.", translation = "gankura.config.combat.enableCocoonCatchTitle.desc")
         public static boolean enableCocoonCatchTitle = true;
+
+        @ConfigEntry(id = "rareDropSound", translation = "gankura.config.combat.rareDropSound")
+        @Comment(value = "Sound played for Golem, Dragon, and Crimson Isle rare drop alerts.", translation = "gankura.config.combat.rareDropSound.desc")
+        public static RareDropSound rareDropSound = RareDropSound.LEVEL_UP;
+
+        @ConfigButton(title = "gankura.config.combat.testRareDropSound", text = "gankura.config.combat.testRareDropSound.button")
+        @Comment(value = "Plays the currently selected rare drop sound.", translation = "gankura.config.combat.testRareDropSound.desc")
+        public static final Runnable testRareDropSound = () -> {
+            Minecraft client = Minecraft.getInstance();
+            client.execute(() -> NotificationUtils.playRareDropSound(client, rareDropSound));
+        };
 
         @ConfigEntry(id = "enableSlayerBossSpawnTitle", translation = "gankura.config.combat.enableSlayerBossSpawnTitle")
         @Comment(value = "Shows a title when your Slayer Boss spawns.", translation = "gankura.config.combat.enableSlayerBossSpawnTitle.desc")
@@ -907,284 +934,88 @@ public final class ModConfig {
             }
         }
 
-        /** 「なし」ボタン用。要素数0の同じ型の配列を返す */
-        private static <T> T[] empty(T[] values) {
-            return java.util.Arrays.copyOf(values, 0);
-        }
+        // Mob Visuals のすべての設定とモブ個別トグルをまとめた専用画面を開く
+        @ConfigButton(title = "gankura.config.mobVisuals.openMobVisualsScreen", text = "gankura.config.mobVisuals.openMobVisualsScreen.button")
+        @Comment(value = "Opens the Mob Visuals screen to configure global options and per-mob Highlight, Tracer and Nameplate settings.")
+        public static final Runnable openMobVisualsScreen = () -> {
+            Minecraft.getInstance().execute(() -> {
+                Minecraft.getInstance().gui.setScreen(new MobVisualsScreen(Minecraft.getInstance().gui.screen()));
+            });
+        };
 
+        // 以下は専用画面 (MobVisualsScreen) から編集する。JSON 永続化のためフィールドは残し、設定画面には出さない
         @ConfigEntry(id = "enableHighlight", translation = "gankura.config.mobVisuals.enableHighlight")
-        @Comment(value = "Outlines the target mobs with a glow.", translation = "gankura.config.mobVisuals.enableHighlight.desc")
+        @ConfigOption.Hidden
         public static boolean enableHighlight = true;
 
         @ConfigEntry(id = "enableTracer", translation = "gankura.config.mobVisuals.enableTracer")
-        @Comment(value = "Draws a line to the target mobs.", translation = "gankura.config.mobVisuals.enableTracer.desc")
+        @ConfigOption.Hidden
         public static boolean enableTracer = true;
 
         @ConfigEntry(id = "tracerMode", translation = "gankura.config.mobVisuals.tracerMode")
-        @Comment(value = "Nearest: only the closest mob of each kind. All: every mob found.", translation = "gankura.config.mobVisuals.tracerMode.desc")
+        @ConfigOption.Hidden
         public static TracerMode tracerMode = TracerMode.NEAREST;
 
         @ConfigEntry(id = "enableNameplate", translation = "gankura.config.mobVisuals.enableNameplate")
-        @Comment(value = "Shows a nameplate on the target mobs.", translation = "gankura.config.mobVisuals.enableNameplate.desc")
+        @ConfigOption.Hidden
         public static boolean enableNameplate = true;
 
         @ConfigEntry(id = "nameplateScale", translation = "gankura.config.mobVisuals.nameplateScale")
-        @Comment(value = "Changes nameplate text size.", translation = "gankura.config.mobVisuals.nameplateScale.desc")
-        @ConfigOption.Slider
+        @ConfigOption.Hidden
         @ConfigOption.Range(min = 0.25, max = 3.0)
         public static float nameplateScale = DEFAULT_NAMEPLATE_SCALE;
 
         @ConfigEntry(id = "showNameplateHealth", translation = "gankura.config.mobVisuals.showNameplateHealth")
-        @Comment(value = "Shows the mob's health under its name.", translation = "gankura.config.mobVisuals.showNameplateHealth.desc")
+        @ConfigOption.Hidden
         public static boolean showNameplateHealth = true;
 
         @ConfigEntry(id = "showNameplateCapsule", translation = "gankura.config.mobVisuals.showNameplateCapsule")
-        @Comment(value = "Shows how many Critter Capsules have been thrown, under the mob's name. Only "
-            + "Wumpa and Doomspiral have this.", translation = "gankura.config.mobVisuals.showNameplateCapsule.desc")
+        @ConfigOption.Hidden
         public static boolean showNameplateCapsule = true;
 
-        @ConfigEntry(id = "targetsTheEnd", translation = "gankura.config.mobVisuals.targetsTheEnd")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsTheEnd.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.TheEnd[] targetsTheEnd = new MobVisual.TheEnd[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllTheEnd", text = "gankura.config.mobVisuals.enableAllTheEnd.button")
-        @Comment(value = "Puts every The End mob into the list above.")
-        public static final Runnable enableAllTheEnd = () -> targetsTheEnd = MobVisual.TheEnd.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllTheEnd", text = "gankura.config.mobVisuals.disableAllTheEnd.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllTheEnd = () -> targetsTheEnd = empty(targetsTheEnd);
-
-        @ConfigEntry(id = "targetsSpidersDen", translation = "gankura.config.mobVisuals.targetsSpidersDen")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSpidersDen.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SpidersDen[] targetsSpidersDen = new MobVisual.SpidersDen[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSpidersDen", text = "gankura.config.mobVisuals.enableAllSpidersDen.button")
-        @Comment(value = "Puts every Spider's Den mob into the list above.")
-        public static final Runnable enableAllSpidersDen = () -> targetsSpidersDen = MobVisual.SpidersDen.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSpidersDen", text = "gankura.config.mobVisuals.disableAllSpidersDen.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSpidersDen = () -> targetsSpidersDen = empty(targetsSpidersDen);
-
-        @ConfigEntry(id = "targetsCrimsonIsle", translation = "gankura.config.mobVisuals.targetsCrimsonIsle")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsCrimsonIsle.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.CrimsonIsle[] targetsCrimsonIsle = new MobVisual.CrimsonIsle[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllCrimsonIsle", text = "gankura.config.mobVisuals.enableAllCrimsonIsle.button")
-        @Comment(value = "Puts every Crimson Isle mob into the list above.")
-        public static final Runnable enableAllCrimsonIsle = () -> targetsCrimsonIsle = MobVisual.CrimsonIsle.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllCrimsonIsle", text = "gankura.config.mobVisuals.disableAllCrimsonIsle.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllCrimsonIsle = () -> targetsCrimsonIsle = empty(targetsCrimsonIsle);
-
-        @ConfigEntry(id = "targetsCrystalHollows", translation = "gankura.config.mobVisuals.targetsCrystalHollows")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsCrystalHollows.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.CrystalHollows[] targetsCrystalHollows = new MobVisual.CrystalHollows[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllCrystalHollows", text = "gankura.config.mobVisuals.enableAllCrystalHollows.button")
-        @Comment(value = "Puts every Crystal Hollows mob into the list above.")
-        public static final Runnable enableAllCrystalHollows = () -> targetsCrystalHollows = MobVisual.CrystalHollows.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllCrystalHollows", text = "gankura.config.mobVisuals.disableAllCrystalHollows.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllCrystalHollows = () -> targetsCrystalHollows = empty(targetsCrystalHollows);
-
-        @ConfigEntry(id = "targetsMoongladeMarsh", translation = "gankura.config.mobVisuals.targetsMoongladeMarsh")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsMoongladeMarsh.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.MoongladeMarsh[] targetsMoongladeMarsh = new MobVisual.MoongladeMarsh[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllMoongladeMarsh", text = "gankura.config.mobVisuals.enableAllMoongladeMarsh.button")
-        @Comment(value = "Puts every Moonglade Marsh mob into the list above.")
-        public static final Runnable enableAllMoongladeMarsh = () -> targetsMoongladeMarsh = MobVisual.MoongladeMarsh.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllMoongladeMarsh", text = "gankura.config.mobVisuals.disableAllMoongladeMarsh.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllMoongladeMarsh = () -> targetsMoongladeMarsh = empty(targetsMoongladeMarsh);
-
-        @ConfigEntry(id = "targetsTorrhusCanyon", translation = "gankura.config.mobVisuals.targetsTorrhusCanyon")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsTorrhusCanyon.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.TorrhusCanyon[] targetsTorrhusCanyon = new MobVisual.TorrhusCanyon[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllTorrhusCanyon", text = "gankura.config.mobVisuals.enableAllTorrhusCanyon.button")
-        @Comment(value = "Puts every Torrhus Canyon mob into the list above.")
-        public static final Runnable enableAllTorrhusCanyon = () -> targetsTorrhusCanyon = MobVisual.TorrhusCanyon.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllTorrhusCanyon", text = "gankura.config.mobVisuals.disableAllTorrhusCanyon.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllTorrhusCanyon = () -> targetsTorrhusCanyon = empty(targetsTorrhusCanyon);
-
-        @ConfigEntry(id = "targetsLotusAtoll", translation = "gankura.config.mobVisuals.targetsLotusAtoll")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsLotusAtoll.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.LotusAtoll[] targetsLotusAtoll = new MobVisual.LotusAtoll[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllLotusAtoll", text = "gankura.config.mobVisuals.enableAllLotusAtoll.button")
-        @Comment(value = "Puts every Lotus Atoll mob into the list above.")
-        public static final Runnable enableAllLotusAtoll = () -> targetsLotusAtoll = MobVisual.LotusAtoll.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllLotusAtoll", text = "gankura.config.mobVisuals.disableAllLotusAtoll.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllLotusAtoll = () -> targetsLotusAtoll = empty(targetsLotusAtoll);
-
-        @ConfigEntry(id = "targetsGlaciteMineshaft", translation = "gankura.config.mobVisuals.targetsGlaciteMineshaft")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsGlaciteMineshaft.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.GlaciteMineshaft[] targetsGlaciteMineshaft = new MobVisual.GlaciteMineshaft[0];
-
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllGlaciteMineshaft", text = "gankura.config.mobVisuals.enableAllGlaciteMineshaft.button")
-        @Comment(value = "Puts every Glacite Mineshaft mob into the list above.")
-        public static final Runnable enableAllGlaciteMineshaft = 
-                () -> targetsGlaciteMineshaft = MobVisual.GlaciteMineshaft.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllGlaciteMineshaft", text = "gankura.config.mobVisuals.disableAllGlaciteMineshaft.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllGlaciteMineshaft = () -> targetsGlaciteMineshaft = empty(targetsGlaciteMineshaft);
-
-        @ConfigEntry(id = "targetsGarden", translation = "gankura.config.mobVisuals.targetsGarden")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsGarden.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.Garden[] targetsGarden = new MobVisual.Garden[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllGarden", text = "gankura.config.mobVisuals.enableAllGarden.button")
-        @Comment(value = "Puts every Garden pest into the list above.")
-        public static final Runnable enableAllGarden = () -> targetsGarden = MobVisual.Garden.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllGarden", text = "gankura.config.mobVisuals.disableAllGarden.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllGarden = () -> targetsGarden = empty(targetsGarden);
-
         @ConfigEntry(id = "hideCapturedCritters", translation = "gankura.config.mobVisuals.hideCapturedCritters")
-        @Comment(value = "Drops critters already captured from Highlight, Tracer and Nameplate. The "
-            + "Captured Critters HUD keeps showing them.", translation = "gankura.config.mobVisuals.hideCapturedCritters.desc")
+        @ConfigOption.Hidden
         public static boolean hideCapturedCritters = false;
 
         @ConfigEntry(id = "keepShownSafariCavern", translation = "gankura.config.mobVisuals.keepShownSafariCavern")
-        @Comment(value = "Cavern critters to leave showing even after they have been captured.", translation = "gankura.config.mobVisuals.keepShownSafariCavern.desc")
-        @ConfigOption.Draggable({})
+        @ConfigOption.Hidden
         public static MobVisual.SafariCavern[] keepShownSafariCavern = new MobVisual.SafariCavern[0];
 
         @ConfigEntry(id = "keepShownSafariForest", translation = "gankura.config.mobVisuals.keepShownSafariForest")
-        @Comment(value = "Forest critters to leave showing even after they have been captured.", translation = "gankura.config.mobVisuals.keepShownSafariForest.desc")
-        @ConfigOption.Draggable({})
+        @ConfigOption.Hidden
         public static MobVisual.SafariForest[] keepShownSafariForest = new MobVisual.SafariForest[0];
 
         @ConfigEntry(id = "keepShownSafariHaunted", translation = "gankura.config.mobVisuals.keepShownSafariHaunted")
-        @Comment(value = "Haunted critters to leave showing even after they have been captured.", translation = "gankura.config.mobVisuals.keepShownSafariHaunted.desc")
-        @ConfigOption.Draggable({})
+        @ConfigOption.Hidden
         public static MobVisual.SafariHaunted[] keepShownSafariHaunted = new MobVisual.SafariHaunted[0];
 
         @ConfigEntry(id = "keepShownSafariIcy", translation = "gankura.config.mobVisuals.keepShownSafariIcy")
-        @Comment(value = "Icy critters to leave showing even after they have been captured.", translation = "gankura.config.mobVisuals.keepShownSafariIcy.desc")
-        @ConfigOption.Draggable({})
+        @ConfigOption.Hidden
         public static MobVisual.SafariIcy[] keepShownSafariIcy = new MobVisual.SafariIcy[0];
 
-        @ConfigEntry(id = "targetsSafariCavern", translation = "gankura.config.mobVisuals.targetsSafariCavern")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSafariCavern.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SafariCavern[] targetsSafariCavern = new MobVisual.SafariCavern[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSafariCavern", text = "gankura.config.mobVisuals.enableAllSafariCavern.button")
-        @Comment(value = "Puts every Cavern mob into the list above.")
-        public static final Runnable enableAllSafariCavern = () -> targetsSafariCavern = MobVisual.SafariCavern.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSafariCavern", text = "gankura.config.mobVisuals.disableAllSafariCavern.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSafariCavern = () -> targetsSafariCavern = empty(targetsSafariCavern);
-
-        @ConfigEntry(id = "targetsSafariForest", translation = "gankura.config.mobVisuals.targetsSafariForest")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSafariForest.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SafariForest[] targetsSafariForest = new MobVisual.SafariForest[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSafariForest", text = "gankura.config.mobVisuals.enableAllSafariForest.button")
-        @Comment(value = "Puts every Forest mob into the list above.")
-        public static final Runnable enableAllSafariForest = () -> targetsSafariForest = MobVisual.SafariForest.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSafariForest", text = "gankura.config.mobVisuals.disableAllSafariForest.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSafariForest = () -> targetsSafariForest = empty(targetsSafariForest);
-
-        @ConfigEntry(id = "targetsSafariHaunted", translation = "gankura.config.mobVisuals.targetsSafariHaunted")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSafariHaunted.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SafariHaunted[] targetsSafariHaunted = new MobVisual.SafariHaunted[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSafariHaunted", text = "gankura.config.mobVisuals.enableAllSafariHaunted.button")
-        @Comment(value = "Puts every Haunted mob into the list above.")
-        public static final Runnable enableAllSafariHaunted = () -> targetsSafariHaunted = MobVisual.SafariHaunted.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSafariHaunted", text = "gankura.config.mobVisuals.disableAllSafariHaunted.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSafariHaunted = () -> targetsSafariHaunted = empty(targetsSafariHaunted);
-
-        @ConfigEntry(id = "targetsSafariIcy", translation = "gankura.config.mobVisuals.targetsSafariIcy")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSafariIcy.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SafariIcy[] targetsSafariIcy = new MobVisual.SafariIcy[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSafariIcy", text = "gankura.config.mobVisuals.enableAllSafariIcy.button")
-        @Comment(value = "Puts every Icy mob into the list above.")
-        public static final Runnable enableAllSafariIcy = () -> targetsSafariIcy = MobVisual.SafariIcy.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSafariIcy", text = "gankura.config.mobVisuals.disableAllSafariIcy.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSafariIcy = () -> targetsSafariIcy = empty(targetsSafariIcy);
-
         @ConfigEntry(id = "enableSeaCreatureTitle", translation = "gankura.config.mobVisuals.enableSeaCreatureTitle")
-        @Comment(value = "Shows a title with the name when a listed Sea Creature is found.", translation = "gankura.config.mobVisuals.enableSeaCreatureTitle.desc")
+        @ConfigOption.Hidden
         public static boolean enableSeaCreatureTitle = true;
 
         @ConfigEntry(id = "enableSeaCreatureSound", translation = "gankura.config.mobVisuals.enableSeaCreatureSound")
-        @Comment(value = "Plays a sound together with the title.", translation = "gankura.config.mobVisuals.enableSeaCreatureSound.desc")
+        @ConfigOption.Hidden
         public static boolean enableSeaCreatureSound = true;
 
-        @ConfigEntry(id = "targetsSeaCreature", translation = "gankura.config.mobVisuals.targetsSeaCreature")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSeaCreature.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.SeaCreature[] targetsSeaCreature = new MobVisual.SeaCreature[0];
+        @ConfigEntry(id = "slayerOnlyInActiveQuest", translation = "gankura.config.mobVisuals.slayerOnlyInActiveQuest")
+        @ConfigOption.Hidden
+        public static boolean slayerOnlyInActiveQuest = true;
 
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSeaCreature", text = "gankura.config.mobVisuals.enableAllSeaCreature.button")
-        @Comment(value = "Puts every Sea Creature into the list above.")
-        public static final Runnable enableAllSeaCreature = () -> targetsSeaCreature = MobVisual.SeaCreature.values();
+        @ConfigEntry(id = "slayerMatchActiveType", translation = "gankura.config.mobVisuals.slayerMatchActiveType")
+        @ConfigOption.Hidden
+        public static boolean slayerMatchActiveType = true;
 
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSeaCreature", text = "gankura.config.mobVisuals.disableAllSeaCreature.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSeaCreature = () -> targetsSeaCreature = empty(targetsSeaCreature);
+        @ConfigEntry(id = "slayerOwnBossOnly", translation = "gankura.config.mobVisuals.slayerOwnBossOnly")
+        @ConfigOption.Hidden
+        public static boolean slayerOwnBossOnly = true;
 
-        @ConfigEntry(id = "targetsSlayer", translation = "gankura.config.mobVisuals.targetsSlayer")
-        @Comment(value = "Mobs to show. Applies to highlight, tracer and nameplate.", translation = "gankura.config.mobVisuals.targetsSlayer.desc")
-        @ConfigOption.Draggable({})
-        public static MobVisual.Slayer[] targetsSlayer = new MobVisual.Slayer[0];
-
-        // ボタンは保存対象外なので @Expose を付けず transient にする
-        @ConfigButton(title = "gankura.config.mobVisuals.enableAllSlayer", text = "gankura.config.mobVisuals.enableAllSlayer.button")
-        @Comment(value = "Puts every Slayer mob into the list above.")
-        public static final Runnable enableAllSlayer = () -> targetsSlayer = MobVisual.Slayer.values();
-
-        @ConfigButton(title = "gankura.config.mobVisuals.disableAllSlayer", text = "gankura.config.mobVisuals.disableAllSlayer.button")
-        @Comment(value = "Empties the list above.")
-        public static final Runnable disableAllSlayer = () -> targetsSlayer = empty(targetsSlayer);
+        @ConfigEntry(id = "enabledSlayerQuests", translation = "gankura.config.mobVisuals.enabledSlayerQuests")
+        @ConfigOption.Hidden
+        public static MobVisual.SlayerType[] enabledSlayerQuests = MobVisual.SlayerType.values();
     }
 
     @Category(value = "waypoints")

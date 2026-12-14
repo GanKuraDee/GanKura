@@ -1,5 +1,6 @@
 package com.deeply.gankura.gui;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,6 +26,10 @@ public class SignInputScreen extends Screen {
     private static final int MAX_LENGTH = 384;
 
     private static final int PROMPT_COLOR = 0xFFA0A0A0;
+    // 検索送信後、サーバーから結果画面が届くまで入力画面を残しておく上限 (15 tick = 0.75秒)。
+    // Enter 押下直後に画面を null へ閉じると、押しっぱなしの WASD が即座に移動入力へ流れ、
+    // Hypixel 側が移動検知で Auction 等の検索結果 GUI をキャンセルしてしまうのを防ぐ
+    private static final int MAX_WAIT_TICKS = 15;
 
     // 書き換える看板
     private final BlockPos pos;
@@ -33,8 +38,11 @@ public class SignInputScreen extends Screen {
     private final Component prompt;
 
     private EditBox input;
+    private Button searchButton;
     // 閉じるときに一度だけ送る
     private boolean sent;
+    private boolean waitingForServer;
+    private int waitTicks;
 
     public SignInputScreen(BlockPos pos, boolean frontText, Component prompt) {
         super(Component.literal("Search"));
@@ -47,20 +55,49 @@ public class SignInputScreen extends Screen {
     protected void init() {
         int centerX = width / 2;
         int centerY = height / 2;
+        String previousValue = input != null ? input.getValue() : "";
 
         input = new EditBox(font, centerX - FIELD_WIDTH / 2, centerY - FIELD_HEIGHT / 2,
                 FIELD_WIDTH, FIELD_HEIGHT, prompt);
         input.setMaxLength(MAX_LENGTH);
+        input.setValue(previousValue);
         addRenderableWidget(input);
-        setInitialFocus(input);
 
-        addRenderableWidget(Button.builder(Component.literal("Search"), button -> confirm())
+        searchButton = addRenderableWidget(Button.builder(Component.literal("Search"), button -> confirm())
                 .bounds(centerX - BUTTON_WIDTH / 2, centerY + FIELD_HEIGHT, BUTTON_WIDTH, FIELD_HEIGHT)
                 .build());
+
+        if (waitingForServer) {
+            input.setEditable(false);
+            searchButton.active = false;
+        } else {
+            setInitialFocus(input);
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (waitingForServer) {
+            waitTicks++;
+            if (waitTicks >= MAX_WAIT_TICKS) {
+                waitingForServer = false;
+                onClose();
+            }
+        }
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (waitingForServer) {
+            if (event.isEscape()) {
+                waitingForServer = false;
+                onClose();
+                return true;
+            }
+            // 結果画面を待っている間の WASD リピート入力などが外へ漏れないようにする
+            return true;
+        }
         // Enter で確定。看板では出来なかった操作
         if (event.isConfirmation()) {
             confirm();
@@ -70,8 +107,26 @@ public class SignInputScreen extends Screen {
     }
 
     private void confirm() {
+        if (sent) return;
         send(input.getValue());
-        onClose();
+        // すぐに画面を閉じず、サーバーが結果 GUI を開くのを短時間待つ。
+        // 画面を閉じた瞬間の KeyMapping.setAll() で押しっぱなしの WASD が発火するのを防ぐ
+        waitingForServer = true;
+        waitTicks = 0;
+        if (input != null) {
+            input.setEditable(false);
+        }
+        if (searchButton != null) {
+            searchButton.active = false;
+        }
+        clearFocus();
+    }
+
+    @Override
+    public void onClose() {
+        super.onClose();
+        // 画面を閉じた直後に押しっぱなしの移動キーが発火しないよう解放する
+        KeyMapping.releaseAll();
     }
 
     // 看板と同じ形で送る。1行目だけが読まれる

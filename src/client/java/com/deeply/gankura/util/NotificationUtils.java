@@ -1,17 +1,22 @@
 package com.deeply.gankura.util;
 
+import com.deeply.gankura.data.ModConfig;
+import com.deeply.gankura.data.RareDropSound;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Iterator;
+import java.util.List;
 
 public class NotificationUtils {
 
@@ -68,14 +73,70 @@ public class NotificationUtils {
     private static boolean dropTitleActive = false;
     private static int dropTitleElapsedTicks = 0;
 
+    // 複数音で構成されるメロディ(SkyBlock 公式レアドロップ音など)を tick 単位で遅延再生するためのキュー
+    private static final class ScheduledSound {
+        int ticksLeft;
+        final SoundEvent sound;
+        final float volume;
+        final float pitch;
+
+        ScheduledSound(int ticksLeft, SoundEvent sound, float volume, float pitch) {
+            this.ticksLeft = ticksLeft;
+            this.sound = sound;
+            this.volume = volume;
+            this.pitch = pitch;
+        }
+    }
+
+    private static final List<ScheduledSound> scheduledSounds = new ArrayList<>();
+
     public static void register() {
-        ClientTickEvents.END_CLIENT_TICK.register(NotificationUtils::tickDropAlerts);
+        ClientTickEvents.END_CLIENT_TICK.register(NotificationUtils::tick);
     }
 
     public static void resetDropAlerts() {
         dropSubtitleQueue.clear();
         dropTitleActive = false;
         dropTitleElapsedTicks = 0;
+        scheduledSounds.clear();
+    }
+
+    private static void tick(Minecraft client) {
+        tickScheduledSounds(client);
+        tickDropAlerts(client);
+    }
+
+    private static void tickScheduledSounds(Minecraft client) {
+        if (scheduledSounds.isEmpty()) return;
+        Iterator<ScheduledSound> it = scheduledSounds.iterator();
+        while (it.hasNext()) {
+            ScheduledSound entry = it.next();
+            entry.ticksLeft--;
+            if (entry.ticksLeft <= 0) {
+                playUiSound(client, entry.sound, entry.volume, entry.pitch);
+                it.remove();
+            }
+        }
+    }
+
+    /** 選択中のレアドロップサウンドを再生する。設定画面からの試聴でもそのまま呼べる */
+    public static void playRareDropSound(Minecraft client, RareDropSound preset) {
+        if (client == null || preset == null) return;
+        scheduledSounds.clear();
+        for (RareDropSound.Note note : preset.notes()) {
+            SoundEvent sound = note.sound();
+            if (sound == null) continue;
+            if (note.delayTicks() <= 0) {
+                playUiSound(client, sound, note.volume(), note.pitch());
+            } else {
+                scheduledSounds.add(new ScheduledSound(note.delayTicks(), sound, note.volume(), note.pitch()));
+            }
+        }
+    }
+
+    private static void playUiSound(Minecraft client, SoundEvent sound, float volume, float pitch) {
+        if (client == null || sound == null) return;
+        client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
     }
 
     /**
@@ -116,7 +177,7 @@ public class NotificationUtils {
     private static void showDropTitle(Minecraft client, Component subtitle) {
         MutableComponent title = Component.literal("DROP!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         showTitle(client, title, subtitle, DROP_FADE_IN_TICKS, DROP_STAY_TICKS, DROP_FADE_OUT_TICKS);
-        playSound(client, SoundEvents.PLAYER_LEVELUP, 1.0f, 0.5f);
+        playRareDropSound(client, ModConfig.Combat.rareDropSound);
     }
 
     /**

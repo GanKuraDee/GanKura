@@ -76,7 +76,7 @@ public class SeaCreatureCatchHandler {
         MobVisual target = mobVisual(caught.name());
         // Mob Visuals で選んでいる種だけ知らせる。
         // 表示の全体トグル(Highlight など)とは切り離し、タイトルだけでも使えるようにする
-        if (target != null && target.targets().contains(target)) {
+        if (target != null && target.isSelected()) {
             EntityHighlightManager.showSeaCreatureCatchTitle(client, target, doubleHook);
         }
 

@@ -126,7 +126,8 @@ public class ModConstants {
     public static final Pattern EYE_PLACED_SELF_PATTERN = Pattern.compile("You placed a (?:powerful )?Summoning Eye!", Pattern.CASE_INSENSITIVE);
     public static final Pattern EYE_RECOVERED_PATTERN = Pattern.compile("You recovered a (?:powerful )?Summoning Eye!", Pattern.CASE_INSENSITIVE);
     public static final Pattern EYE_PLACED_TAB_PATTERN = Pattern.compile("Eyes placed: (\\d)/8", Pattern.CASE_INSENSITIVE);
-    public static final Pattern DRAGON_TYPE_TAB_PATTERN = Pattern.compile("Dragon: \\((.+)\\)", Pattern.CASE_INSENSITIVE);
+    public static final Pattern DRAGON_TYPE_TAB_PATTERN = Pattern.compile("Dragon:\\s*\\(?([A-Za-z]+)\\)?", Pattern.CASE_INSENSITIVE);
+    public static final Pattern DRAGON_ENTITY_TYPE_PATTERN = Pattern.compile("\\b(Protector|Old|Unstable|Young|Strong|Wise|Superior)\\s+Dragon\\b", Pattern.CASE_INSENSITIVE);
     public static final Pattern DRAGON_SPAWN_PATTERN = Pattern.compile("The .*?(Protector|Old|Unstable|Young|Strong|Wise|Superior) Dragon has spawned!", Pattern.CASE_INSENSITIVE);
     public static final Pattern DRAGON_DOWN_PATTERN = Pattern.compile("([A-Za-z]+) DRAGON DOWN!", Pattern.CASE_INSENSITIVE);
     public static final String DRAGON_EGG_SPAWNED_MSG = "The Dragon Egg has spawned!";

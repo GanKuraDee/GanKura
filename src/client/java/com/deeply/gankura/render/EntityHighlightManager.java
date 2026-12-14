@@ -243,6 +243,11 @@ public class EntityHighlightManager {
     private static final Set<Entity> seaCreaturePartsShown = new HashSet<>();
     // タイトルで知らせ済みの Sea Creature。同じ個体で何度も出さないために覚えておく
     private static final Set<Entity> announcedSeaCreatures = new HashSet<>();
+    // 本体が死亡・消滅したネームタグ。本体の死亡アニメーション終了後にネームタグだけが 1〜2 tick 残ったとき、
+    // ネームタグ側へフォールバックして Mob Visuals が一瞬再表示されるのを防ぐ
+    private static final Set<Entity> deadNameTagEntities = new HashSet<>();
+    // ネームタグに直前まで紐付いていた生存本体。本体が即消滅してネームタグだけ残ったケースも検知する
+    private static final Map<Entity, Entity> nameTagLastBody = new HashMap<>();
 
     // Hideon 系のシュルカーが当たり判定として抱えているシルバーフィッシュ。
     // 型だけで判定するモブが、これらを別のモブとして二重に拾わないようにする
@@ -1057,6 +1062,8 @@ public class EntityHighlightManager {
         seaCreaturePartsShown.clear();
         // 知らせ済みの記録は消えた個体だけ捨てる。生きている間は出し直さない
         announcedSeaCreatures.removeIf(Entity::isRemoved);
+        deadNameTagEntities.removeIf(Entity::isRemoved);
+        nameTagLastBody.keySet().removeIf(Entity::isRemoved);
         shulkerClaimedEntities.clear();
         renderAnchors.clear();
         headOnlyGlowEntities.clear();
@@ -1068,6 +1075,8 @@ public class EntityHighlightManager {
             highlightedEntities.clear();
             canyonBeeNames.clear();
             endZealotNames.clear();
+            deadNameTagEntities.clear();
+            nameTagLastBody.clear();
             invisibugEntities.clear();
             pendingCritParticles.clear();
             // ワールド遷移をまたいで古い計測・ラッチを持ち越さない
@@ -1115,7 +1124,7 @@ public class EntityHighlightManager {
         boolean glowArachne = arachnePresent && SpidersDen.ARACHNE.highlight();
         boolean scanArachne = arachnePresent && (SpidersDen.ARACHNE.anyEnabled() || SpidersDen.ARACHNE_BROOD.anyEnabled());
 
-        boolean dragonPresent = isTheEnd && GameState.Dragon.type != null;
+        boolean dragonPresent = isTheEnd && (GameState.Dragon.type != null || "Hatched".equals(GameState.Dragon.eggState));
         boolean glowDragon = dragonPresent && TheEnd.DRAGON.highlight();
         boolean scanDragon = dragonPresent && TheEnd.DRAGON.anyEnabled();
         boolean scanEndZealots = isTheEnd
@@ -1281,6 +1290,7 @@ public class EntityHighlightManager {
         List<Entity> slayerMinibossTags = scanSlayerMiniboss ? new ArrayList<>() : List.of();
         String mySlayerBossTag = scanSlayerBoss ? client.player.getName().getString() + "'s SLAYER BOSS" : null;
         String myLegacySlayerTag = scanSlayerBoss ? "Spawned by: " + client.player.getName().getString() : null;
+        boolean slayerOwnBossOnly = ModConfig.MobVisuals.slayerOwnBossOnly;
 
         for (Entity entity : client.level.entitiesForRendering()) {
             Component customName = entity.getCustomName();
@@ -1295,8 +1305,7 @@ public class EntityHighlightManager {
                 if (scanSlayerBoss) {
                     if (SLAYER_TIMER_PATTERN.matcher(plainTag).find()) {
                         slayerTimerTags.add(entity);
-                    } else if (plainTag.equalsIgnoreCase(mySlayerBossTag)
-                            || plainTag.equalsIgnoreCase(myLegacySlayerTag)) {
+                    } else if (matchesSlayerBossTag(plainTag, mySlayerBossTag, myLegacySlayerTag, slayerOwnBossOnly)) {
                         mySlayerBossTags.add(entity);
                     }
                 }
@@ -1309,51 +1318,51 @@ public class EntityHighlightManager {
                 AABB searchBox = entity.getBoundingBox().inflate(8.0);
                 List<Spider> spiders = client.level.getEntitiesOfClass(Spider.class, searchBox, e -> true);
                 Entity closest = getClosestEntity(spiders, entity);
-                // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                // ネームタグ自体を対象にして、座標さえあれば描ける Tracer とネームプレートは出す
-                Entity broodmotherVisual = closest != null ? closest : entity;
-                if (closest != null) {
-                    if (glowBroodmother) highlightedEntities.add(closest);
-                } else {
-                    reportMissingBody(client, entity, SpidersDen.BROODMOTHER);
-                }
-                registerTracer(broodmotherVisual, SpidersDen.BROODMOTHER);
-                if (SpidersDen.BROODMOTHER.nameplate()) {
-                    nameplateEntities.put(broodmotherVisual, BossNameplateRenderer.buildLabel("§c§lBroodmother", GameState.Broodmother.health));
+                Entity broodmotherVisual = resolveLiveVisual(entity, closest);
+                if (broodmotherVisual != null) {
+                    if (closest != null) {
+                        if (glowBroodmother) highlightedEntities.add(closest);
+                    } else {
+                        reportMissingBody(client, entity, SpidersDen.BROODMOTHER);
+                    }
+                    registerTracer(broodmotherVisual, SpidersDen.BROODMOTHER);
+                    if (SpidersDen.BROODMOTHER.nameplate()) {
+                        nameplateEntities.put(broodmotherVisual, BossNameplateRenderer.buildLabel("§c§lBroodmother", GameState.Broodmother.health));
+                    }
                 }
             }
 
             if (scanArachne && ModConstants.isArachneBossName(nameStr)) {
                 Entity visualTarget = findVisualEntity(client, entity, "Arachne");
-                // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                // ネームタグ自体を対象にして、座標さえあれば描ける Tracer とネームプレートは出す
-                Entity arachneVisual = visualTarget != null ? visualTarget : entity;
-                if (visualTarget != null) {
-                    if (glowArachne) highlightedEntities.add(visualTarget);
-                    arachneEntities.add(visualTarget);
-                } else {
-                    reportMissingBody(client, entity, SpidersDen.ARACHNE);
-                }
-                registerTracer(arachneVisual, SpidersDen.ARACHNE);
-                if (SpidersDen.ARACHNE.nameplate()) {
-                    nameplateEntities.put(arachneVisual, BossNameplateRenderer.buildLabel("§5§lArachne", GameState.Arachne.health));
+                Entity arachneVisual = resolveLiveVisual(entity, visualTarget);
+                if (arachneVisual != null) {
+                    if (visualTarget != null) {
+                        if (glowArachne) highlightedEntities.add(visualTarget);
+                        arachneEntities.add(visualTarget);
+                    } else {
+                        reportMissingBody(client, entity, SpidersDen.ARACHNE);
+                    }
+                    registerTracer(arachneVisual, SpidersDen.ARACHNE);
+                    if (SpidersDen.ARACHNE.nameplate()) {
+                        nameplateEntities.put(arachneVisual, BossNameplateRenderer.buildLabel("§5§lArachne", GameState.Arachne.health));
+                    }
                 }
             }
 
             if (scanArachne && ModConstants.isArachneBroodName(nameStr)) {
                 Entity visualTarget = findVisualEntity(client, entity, "Arachne's Brood");
-                // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                // ネームタグ自体を対象にして、座標さえあれば描ける Tracer とネームプレートは出す
-                Entity broodVisual = visualTarget != null ? visualTarget : entity;
-                if (visualTarget != null) {
-                    if (SpidersDen.ARACHNE_BROOD.highlight()) highlightedEntities.add(visualTarget);
-                    arachneBroodEntities.add(visualTarget);
-                } else {
-                    reportMissingBody(client, entity, SpidersDen.ARACHNE_BROOD);
-                }
-                registerTracer(broodVisual, SpidersDen.ARACHNE_BROOD);
-                if (SpidersDen.ARACHNE_BROOD.nameplate()) {
-                    nameplateEntities.put(broodVisual, BossNameplateRenderer.buildLabel("§d§lArachne's Brood", null));
+                Entity broodVisual = resolveLiveVisual(entity, visualTarget);
+                if (broodVisual != null) {
+                    if (visualTarget != null) {
+                        if (SpidersDen.ARACHNE_BROOD.highlight()) highlightedEntities.add(visualTarget);
+                        arachneBroodEntities.add(visualTarget);
+                    } else {
+                        reportMissingBody(client, entity, SpidersDen.ARACHNE_BROOD);
+                    }
+                    registerTracer(broodVisual, SpidersDen.ARACHNE_BROOD);
+                    if (SpidersDen.ARACHNE_BROOD.nameplate()) {
+                        nameplateEntities.put(broodVisual, BossNameplateRenderer.buildLabel("§d§lArachne's Brood", null));
+                    }
                 }
             }
 
@@ -1361,14 +1370,15 @@ public class EntityHighlightManager {
                 AABB searchBox = entity.getBoundingBox().inflate(32.0);
                 List<EnderDragon> dragons = client.level.getEntitiesOfClass(EnderDragon.class, searchBox, e -> true);
                 Entity closest = getClosestEntity(dragons, entity);
-                // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                // ネームタグ自体を対象にして、座標さえあれば描ける Tracer とネームプレートは出す
-                if (closest != null) {
-                    if (glowDragon) highlightedEntities.add(closest);
-                } else {
-                    reportMissingBody(client, entity, TheEnd.DRAGON);
+                Entity dragonVisual = resolveLiveVisual(entity, closest);
+                if (dragonVisual != null) {
+                    if (closest != null) {
+                        if (glowDragon) highlightedEntities.add(closest);
+                    } else {
+                        reportMissingBody(client, entity, TheEnd.DRAGON);
+                    }
+                    registerTracer(dragonVisual, TheEnd.DRAGON, dragonTracerColor());
                 }
-                registerTracer(closest != null ? closest : entity, TheEnd.DRAGON, dragonTracerColor());
             }
 
             // Zealot / Zealot Bruiser は同じ Enderman 型なので、ネームタグの名前で振り分ける。
@@ -1635,19 +1645,19 @@ public class EntityHighlightManager {
                         if (visualTarget == null && playerBossEntityName(boss.nameTag()) != null) {
                             reportMissingNamedPlayer(client, entity, boss.nameTag());
                         }
-                        // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                        // ネームタグ自体を対象にして、Tracer とネームプレートだけでも出す
-                        Entity bossVisual = visualTarget != null ? visualTarget : entity;
-                        if (visualTarget != null) {
-                            if (glowBoss) highlightedEntities.add(visualTarget);
-                            crimsonBossEntities.put(visualTarget, boss);
-                        } else if (playerBossEntityName(boss.nameTag()) == null) {
-                            reportMissingBody(client, entity, boss.nameTag());
-                        }
-                        registerTracer(bossVisual, boss);
-                        if (plateBoss) {
-                            String label = BossNameplateRenderer.colorCode(boss.tracerColorARGB()) + "§l" + boss.nameTag();
-                            nameplateEntities.put(bossVisual, BossNameplateRenderer.buildLabel(label, boss.getHealth().get()));
+                        Entity bossVisual = resolveLiveVisual(entity, visualTarget);
+                        if (bossVisual != null) {
+                            if (visualTarget != null) {
+                                if (glowBoss) highlightedEntities.add(visualTarget);
+                                crimsonBossEntities.put(visualTarget, boss);
+                            } else if (playerBossEntityName(boss.nameTag()) == null) {
+                                reportMissingBody(client, entity, boss.nameTag());
+                            }
+                            registerTracer(bossVisual, boss);
+                            if (plateBoss) {
+                                String label = BossNameplateRenderer.colorCode(boss.tracerColorARGB()) + "§l" + boss.nameTag();
+                                nameplateEntities.put(bossVisual, BossNameplateRenderer.buildLabel(label, boss.getHealth().get()));
+                            }
                         }
 
                         bossFound[i] = true;
@@ -1660,21 +1670,21 @@ public class EntityHighlightManager {
                     CrimsonBossEntry follower = ASHFANG_FOLLOWERS.get(i);
                     if (ModConstants.containsIgnoreCase(nameStr, follower.nameTag())) {
                         Entity visualTarget = findVisualEntity(client, entity, follower.nameTag());
-                        // 本体はネームタグより手前でしか届かないことがある。見つからない場合は
-                        // ネームタグ自体を対象にして、Tracer とネームプレートだけでも出す
-                        Entity followerVisual = visualTarget != null ? visualTarget : entity;
-                        if (visualTarget != null) {
-                            if (follower.enableHighlight().get()) highlightedEntities.add(visualTarget);
-                            crimsonBossEntities.put(visualTarget, follower);
-                        } else {
-                            reportMissingBody(client, entity, follower.nameTag());
-                        }
-                        registerTracer(followerVisual, follower);
-                        if (follower.enableNameplate().get()) {
-                            String label = BossNameplateRenderer.colorCode(follower.tracerColorARGB()) + "§l" + follower.nameTag();
-                            // minion は同じ種類が同時に複数湧く。共有の HP を使うと別個体の値が出てしまうので、
-                            // その個体のネームタグから直接読む
-                            nameplateEntities.put(followerVisual, BossNameplateRenderer.buildLabel(label, healthFromNameTag(nameStr)));
+                        Entity followerVisual = resolveLiveVisual(entity, visualTarget);
+                        if (followerVisual != null) {
+                            if (visualTarget != null) {
+                                if (follower.enableHighlight().get()) highlightedEntities.add(visualTarget);
+                                crimsonBossEntities.put(visualTarget, follower);
+                            } else {
+                                reportMissingBody(client, entity, follower.nameTag());
+                            }
+                            registerTracer(followerVisual, follower);
+                            if (follower.enableNameplate().get()) {
+                                String label = BossNameplateRenderer.colorCode(follower.tracerColorARGB()) + "§l" + follower.nameTag();
+                                // minion は同じ種類が同時に複数湧く。共有の HP を使うと別個体の値が出てしまうので、
+                                // その個体のネームタグから直接読む
+                                nameplateEntities.put(followerVisual, BossNameplateRenderer.buildLabel(label, healthFromNameTag(nameStr)));
+                            }
                         }
                         // ネームタグが見つかっている時点で存在は確定しているので、本体の有無に関わらず立てる
                         followerFound[i] = true;
@@ -1985,7 +1995,9 @@ public class EntityHighlightManager {
                 if (plateDragon == null) plateDragon = entity;
             }
             if (TheEnd.DRAGON.nameplate() && plateDragon != null) {
-                String label = dragonColorCode(GameState.Dragon.type) + "§l" + GameState.Dragon.type + " Dragon";
+                String label = GameState.Dragon.type != null
+                        ? dragonColorCode(GameState.Dragon.type) + "§l" + GameState.Dragon.type + " Dragon"
+                        : "§d§lDragon";
                 nameplateEntities.put(plateDragon, BossNameplateRenderer.buildLabel(label, GameState.Dragon.health));
             }
         }
@@ -2218,6 +2230,10 @@ public class EntityHighlightManager {
                 customGlowColors.put(entity, ROCKMITE_MOUND_GLOW_COLOR);
             }
         }
+
+        // 体力 0 / 死亡アニメーション中のモブから Highlight と Nameplate も即座に外す
+        highlightedEntities.removeIf(EntityHighlightManager::isDeadForVisual);
+        nameplateEntities.keySet().removeIf(EntityHighlightManager::isDeadForVisual);
     }
 
     // DragonStatusHud と同じ配色ルール(ネームプレートの名前部分に使う)
@@ -3189,7 +3205,16 @@ public class EntityHighlightManager {
         }
     }
 
-    // Slayer Boss (自分のメインボスのみ: タイマー行の直下にある "<自分>'s SLAYER BOSS") と
+    private static boolean matchesSlayerBossTag(String plainTag, String myBossTag, String myLegacyTag, boolean ownOnly) {
+        if (plainTag.equalsIgnoreCase(myBossTag) || plainTag.equalsIgnoreCase(myLegacyTag)) {
+            return true;
+        }
+        if (ownOnly) return false;
+        return plainTag.toLowerCase(Locale.ROOT).endsWith("'s slayer boss")
+                || ModConstants.startsWithIgnoreCase(plainTag, "Spawned by: ");
+    }
+
+    // Slayer Boss (タイマー行の直下にある "<プレイヤー>'s SLAYER BOSS") と
     // Slayer Miniboss ("SLAYER MINIBOSS") の本体を探して Highlight / Tracer / Nameplate を適用する
     private static void applySlayerVisuals(Minecraft client,
                                            List<Entity> timerTags,
@@ -3226,8 +3251,49 @@ public class EntityHighlightManager {
     }
 
     private static void applySingleSlayerVisual(Minecraft client, Entity tagStand, MobVisual target) {
+        if (deadNameTagEntities.contains(tagStand)) return;
+
+        // 既に紐付いていた自分の本体が死亡・消滅していたら、その瞬間に終了扱いにする。
+        // 近くに別の生存モブがいても乗り換えず、本体消滅後に残る 1〜2 tick のネームタグにも戻さない
+        Entity previousBody = nameTagLastBody.get(tagStand);
+        if (previousBody != null && isDeadForVisual(previousBody)) {
+            deadNameTagEntities.add(tagStand);
+            return;
+        }
+
         Entity body = findSlayerBody(client, tagStand);
-        Entity visual = body != null ? body : tagStand;
+        Entity hpTag = findSlayerHpNameTag(client, tagStand);
+
+        if (hpTag != null && isDeadForVisual(hpTag)) {
+            // 周囲で死んだ雑魚モブ(Restless Spirit 等)の 0/... タグを拾って新規ミニボスを誤封印しないよう、
+            // 既に本体が紐付いていたか、HP タグ自体がスレイヤーモブ名を持つときだけ死亡済みとして記録する
+            String plainHp = hpTag.getCustomName() != null
+                    ? ScoreboardUtils.stripColor(hpTag.getCustomName().getString())
+                    : "";
+            if (previousBody != null || MobVisual.SlayerType.fromText(plainHp) != null) {
+                deadNameTagEntities.add(tagStand);
+                return;
+            }
+            hpTag = null;
+        }
+
+        // 本体も有効な HP タグも無い場合は孤立した残骸ヘッダーなので描画しない
+        if (body == null && previousBody == null && hpTag == null) return;
+
+        Entity visual;
+        if (body != null) {
+            nameTagLastBody.put(tagStand, body);
+            visual = body;
+        } else if (previousBody != null) {
+            // ジャンプ等で一時的に探索範囲から外れただけの生存本体は維持する
+            visual = previousBody;
+            body = previousBody;
+        } else {
+            visual = tagStand;
+        }
+
+        MobVisual.SlayerType mobType = detectSlayerMobType(hpTag, body);
+        if (!MobVisual.shouldShowSlayerMob(mobType)) return;
 
         if (body != null) {
             nametagClaimedEntities.add(body);
@@ -3239,7 +3305,6 @@ public class EntityHighlightManager {
         }
         registerTracer(visual, target);
         if (target.nameplate()) {
-            Entity hpTag = findSlayerHpNameTag(client, tagStand);
             String hp = null;
             String displayName = target.plainLabel();
             if (hpTag != null && hpTag.getCustomName() != null) {
@@ -3252,7 +3317,55 @@ public class EntityHighlightManager {
         }
     }
 
-    // タグの直下にいる Slayer 本体を探す。
+    /**
+     * ネームタグと本体の組から生存中の表示対象を決める。
+     * 本体が死亡アニメーションに入った、または直前まで生きていた本体が消滅したネームタグは
+     * deadNameTagEntities に記録し、本体消滅後に残る 1〜2 tick のネームタグへフォールバックして
+     * Mob Visuals が一瞬再表示される現象を防ぐ。
+     */
+    private static Entity resolveLiveVisual(Entity nameTag, Entity body) {
+        if (deadNameTagEntities.contains(nameTag) || isDeadForVisual(nameTag)) {
+            deadNameTagEntities.add(nameTag);
+            return null;
+        }
+        if (body != null) {
+            if (isDeadForVisual(body)) {
+                deadNameTagEntities.add(nameTag);
+                return null;
+            }
+            nameTagLastBody.put(nameTag, body);
+            return body;
+        }
+        Entity previousBody = nameTagLastBody.get(nameTag);
+        if (previousBody != null && isDeadForVisual(previousBody)) {
+            deadNameTagEntities.add(nameTag);
+            return null;
+        }
+        return nameTag;
+    }
+
+    /** ボス・ミニボスのネームタグと本体エンティティ型からスレイヤー種別を特定する */
+    private static MobVisual.SlayerType detectSlayerMobType(Entity hpTag, Entity body) {
+        if (hpTag != null && hpTag.getCustomName() != null) {
+            String plain = ScoreboardUtils.stripColor(hpTag.getCustomName().getString());
+            MobVisual.SlayerType fromName = MobVisual.SlayerType.fromText(plain);
+            if (fromName != null) return fromName;
+        }
+        if (body != null) {
+            var type = body.getType();
+            if (type == EntityTypes.WOLF) return MobVisual.SlayerType.SVEN;
+            if (type == EntityTypes.ENDERMAN) return MobVisual.SlayerType.VOIDGLOOM;
+            if (type == EntityTypes.SPIDER || type == EntityTypes.CAVE_SPIDER) return MobVisual.SlayerType.TARANTULA;
+            if (type == EntityTypes.ZOMBIE) return MobVisual.SlayerType.REVENANT;
+            if (type == EntityTypes.BLAZE || type == EntityTypes.WITHER_SKELETON || type == EntityTypes.ZOMBIFIED_PIGLIN) {
+                return MobVisual.SlayerType.INFERNO;
+            }
+        }
+        return null;
+    }
+
+    // タグの直下にいる生存中の Slayer 本体を探す。
+    // 死亡アニメーション中の雑魚モブの真上にミニボスが湧くことがあるため、生存個体のみを候補にする。
     // 頭頂位置 (getY() + getBbHeight()) との高さ差で比較することで、
     // 宙に浮いたボスの真下に別のモブ(取り巻き等)がいても取り違えない
     private static Entity findSlayerBody(Minecraft client, Entity tagStand) {
@@ -3260,7 +3373,7 @@ public class EntityHighlightManager {
         Entity closest = null;
         double bestScore = Double.MAX_VALUE;
         for (LivingEntity candidate : client.level.getEntitiesOfClass(LivingEntity.class, box,
-                e -> isSlayerBodyCandidate(client, e))) {
+                e -> isSlayerBodyCandidate(client, e) && !isDeadForVisual(e))) {
             double dyFromHead = tagStand.getY() - (candidate.getY() + candidate.getBbHeight());
             if (dyFromHead < -1.0 || dyFromHead > 2.5) continue;
             double dx = candidate.getX() - tagStand.getX();
@@ -3283,24 +3396,36 @@ public class EntityHighlightManager {
                 && player.getUUID().version() == 2;
     }
 
-    // SLAYER BOSS / SLAYER MINIBOSS タグのすぐ下にある名前+HP行のアーマースタンドを探す
+    // SLAYER BOSS / SLAYER MINIBOSS タグのすぐ下にある名前+HP行のアーマースタンドを探す。
+    // 隣で倒された雑魚モブの 0/... タグを拾わないよう、生存 HP タグと水平方向の一致を優先する
     private static Entity findSlayerHpNameTag(Minecraft client, Entity tagStand) {
         AABB box = tagStand.getBoundingBox().inflate(1.2, 1.5, 1.2);
-        Entity closest = null;
-        double bestDistSq = Double.MAX_VALUE;
+        Entity bestLive = null;
+        double bestLiveDistSq = Double.MAX_VALUE;
+        Entity bestDead = null;
+        double bestDeadDistSq = Double.MAX_VALUE;
         for (ArmorStand stand : client.level.getEntitiesOfClass(ArmorStand.class, box,
                 e -> e != tagStand && e.getCustomName() != null)) {
             double dy = tagStand.getY() - stand.getY();
             if (dy < 0.05 || dy > 1.2) continue;
+            double dx = stand.getX() - tagStand.getX();
+            double dz = stand.getZ() - tagStand.getZ();
+            double horizSq = dx * dx + dz * dz;
+            if (horizSq > 0.64) continue;
             String raw = stand.getCustomName().getString();
             if (!HEALTH_PATTERN.matcher(raw).find() && !SLAYER_HITS_PATTERN.matcher(raw).find()) continue;
             double distSq = stand.distanceToSqr(tagStand);
-            if (distSq < bestDistSq) {
-                bestDistSq = distSq;
-                closest = stand;
+            if (!isDeadForVisual(stand)) {
+                if (distSq < bestLiveDistSq) {
+                    bestLiveDistSq = distSq;
+                    bestLive = stand;
+                }
+            } else if (horizSq <= 0.16 && distSq < bestDeadDistSq) {
+                bestDeadDistSq = distSq;
+                bestDead = stand;
             }
         }
-        return closest;
+        return bestLive != null ? bestLive : bestDead;
     }
 
     private static String slayerStatusFromNameTag(String raw) {
@@ -3928,12 +4053,46 @@ public class EntityHighlightManager {
         if (boss.enableTracer().get()) addTracer(entity, boss.nameTag(), boss.tracerColorARGB());
     }
 
+    /**
+     * Highlight / Tracer / Nameplate の対象から即座に外すべき死亡・体力0状態か。
+     * マイクラの LivingEntity は HP が 0 になってから約1秒間(20 tick)横たわるアニメーションが続くため、
+     * isRemoved() だけを待つと倒した直後も死体に表示が残り続けてしまう。
+     * HP が 0 以下または死亡アニメーション開始の瞬間に除外する。
+     */
+    public static boolean isDeadForVisual(Entity entity) {
+        if (entity == null || entity.isRemoved()) return true;
+        if (entity instanceof LivingEntity living && !(entity instanceof ArmorStand)) {
+            if (living.isDeadOrDying() || living.deathTime > 0 || living.getHealth() <= 0.0F) {
+                return true;
+            }
+        }
+        if (entity instanceof ArmorStand && entity.getCustomName() != null) {
+            if (isZeroHealthText(healthFromNameTag(entity.getCustomName().getString()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** フレーム描画時に Highlight を適用すべきか (死亡直後の残存を即座に防ぐ) */
+    public static boolean shouldHighlight(Entity entity) {
+        return highlightedEntities.contains(entity) && !isDeadForVisual(entity);
+    }
+
+    private static boolean isZeroHealthText(String hp) {
+        if (hp == null) return false;
+        int slash = hp.indexOf('/');
+        if (slash <= 0) return false;
+        String current = hp.substring(0, slash).trim();
+        return current.equals("0") || current.equals("0.0");
+    }
+
     // Tracer の対象を登録する。既定では線が乱立しないよう、同じモブ(key)の中では
     // 自分に最も近い1体だけに絞る。走査順は検出方法ごとにばらばらなので、
     // より近い個体が来たら差し替える形で絞り込む。
     // 設定が All のときは絞り込まず、見つかったモブすべてに線を引く
     private static void addTracer(Entity entity, Object key, int colorARGB) {
-        if (entity == null) return;
+        if (isDeadForVisual(entity)) return;
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
 

@@ -36,6 +36,7 @@ import com.deeply.gankura.util.NotificationUtils;
 import com.deeply.gankura.scanner.*;
 import com.deeply.gankura.render.HudEditorScreen;
 import com.deeply.gankura.gui.InventoryButtonEditorScreen;
+import com.deeply.gankura.gui.MobVisualsScreen;
 import com.deeply.gankura.gui.WaypointScreen;
 import com.deeply.gankura.waypoint.Waypoint;
 import com.deeply.gankura.waypoint.WaypointData;
@@ -74,6 +75,8 @@ public class GanKura implements ClientModInitializer {
     private static boolean openWaypointNextTick = false;
     // Inventory Button の編集画面も同じ理由で 1tick 待つ
     private static boolean openButtonEditorNextTick = false;
+    // Mob Visuals の個別設定画面も同じ理由で 1tick 待つ
+    private static boolean openMobVisualsNextTick = false;
 
     @Override
     public void onInitializeClient() {
@@ -150,6 +153,10 @@ public class GanKura implements ClientModInitializer {
                 openButtonEditorNextTick = false;
                 client.gui.setScreen(new InventoryButtonEditorScreen(null));
             }
+            if (openMobVisualsNextTick) {
+                openMobVisualsNextTick = false;
+                client.gui.setScreen(new MobVisualsScreen(null));
+            }
         });
 
         // ★追加: ゲーム終了時に、確実に最新の設定をファイルに保存する
@@ -182,6 +189,13 @@ public class GanKura implements ClientModInitializer {
                     .then(ClientCommands.literal("buttons")
                             .executes(context -> {
                                 openButtonEditorNextTick = true;
+                                return 1;
+                            })
+                    )
+                    // /gankura mobs -> Mob Visuals の個別設定画面の予約チケットをON
+                    .then(ClientCommands.literal("mobs")
+                            .executes(context -> {
+                                openMobVisualsNextTick = true;
                                 return 1;
                             })
                     )

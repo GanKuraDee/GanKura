@@ -1,6 +1,7 @@
 package com.deeply.gankura.scanner;
 
 import com.deeply.gankura.data.GameState;
+import com.deeply.gankura.data.MobVisual;
 import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.render.EntityHighlightManager;
 import com.deeply.gankura.util.ScoreboardUtils;
@@ -32,6 +33,35 @@ public class LocationScanner {
                 ModConstants.containsIgnoreCase(title, ModConstants.SIDEBAR_SKYBLOCK_TITLE)
                         ? ModConstants.GAME_TYPE_SKYBLOCK
                         : "Unknown";
+
+        GameState.Slayer.activeQuest = GameState.Server.isSkyblock()
+                ? readActiveSlayerQuest(client)
+                : null;
+    }
+
+    /**
+     * サイドバーの "Slayer Quest" から進行中のスレイヤー種別を読む。
+     * "Boss slain!" や "Quest failed!" の間、およびクエスト未受注時は null を返す。
+     */
+    private static MobVisual.SlayerType readActiveSlayerQuest(Minecraft client) {
+        List<String> lines = ScoreboardUtils.getSidebarLines(client);
+        for (int i = 0; i + 1 < lines.size(); i++) {
+            if (!"Slayer Quest".equalsIgnoreCase(ScoreboardUtils.stripColor(lines.get(i)).trim())) continue;
+
+            String bossLine = ScoreboardUtils.stripColor(lines.get(i + 1)).trim();
+            MobVisual.SlayerType type = MobVisual.SlayerType.fromSidebarBossLine(bossLine);
+            if (type == null) return null;
+
+            if (i + 2 < lines.size()) {
+                String statusLine = ScoreboardUtils.stripColor(lines.get(i + 2)).trim();
+                if (ModConstants.containsIgnoreCase(statusLine, "Boss slain!")
+                        || ModConstants.containsIgnoreCase(statusLine, "Quest failed!")) {
+                    return null;
+                }
+            }
+            return type;
+        }
+        return null;
     }
 
     // タブリストからエリア名とサーバーIDを読む (TabListScannerから内容に変化があったときだけ呼ばれる)

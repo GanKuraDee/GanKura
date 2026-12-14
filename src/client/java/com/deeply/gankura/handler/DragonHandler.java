@@ -14,6 +14,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
 import net.minecraft.ChatFormatting;
+import net.minecraft.world.entity.Entity;
 
 import java.util.List;
 import java.util.Timer;
@@ -289,33 +290,109 @@ public class DragonHandler {
             Matcher eyeMatcher = ModConstants.EYE_PLACED_TAB_PATTERN.matcher(line);
             if (eyeMatcher.find()) { foundEyePlaced = true; try { scannedEyes = Integer.parseInt(eyeMatcher.group(1)); } catch (Exception ignored) {} }
             Matcher typeMatcher = ModConstants.DRAGON_TYPE_TAB_PATTERN.matcher(line);
-            if (typeMatcher.find()) scannedType = typeMatcher.group(1);
+            if (typeMatcher.find()) scannedType = normalizeDragonType(typeMatcher.group(1));
         }
 
-        // 卵の状態は、目の数・孵化・再生成のどれか1行で出る。どれも無ければウィジェットで出していない
-        if (foundEyePlaced || foundDragonSpawned || foundEggRespawning) {
+        // 卵/ドラゴンの状態は、目の数・孵化("Dragon spawned!")・出現中("Dragon: (Young)")・再生成の
+        // いずれかの行で表示される。どれも無ければウィジェットで出していない
+        if (foundEyePlaced || foundDragonSpawned || foundEggRespawning || scannedType != null) {
             GameState.Dragon.widgetMissing = false;
         } else if (lines.size() >= MIN_LOADED_LINES) {
             GameState.Dragon.widgetMissing = true;
         }
 
-        if ("Scanning...".equals(GameState.Dragon.eggState)) {
-            if (foundEggRespawning) { GameState.Dragon.eggState = "Respawning"; GameState.Dragon.eyes = 0; GameState.Dragon.playerEyes = 0; GameState.Dragon.type = null; GameState.Dragon.spawnTargetTime = 0;
-            } else if (foundDragonSpawned) {
-                if (scannedType != null) {
-                    GameState.Dragon.eggState = "Hatched"; GameState.Dragon.type = scannedType; GameState.Dragon.eyes = 8;
-                    // ★変更: 古い判定を削除し、新しい isAlertEnabledFor メソッドで判定
-                    if (isAlertEnabledFor(scannedType)) {
-                        final String finalType = scannedType;
-                        client.execute(() -> showDragonSpawnAlert(client, finalType));
-                    }
-                } else { GameState.Dragon.eggState = "Hatching"; GameState.Dragon.eyes = 8; GameState.Dragon.type = null; }
-            } else if (foundEyePlaced) { GameState.Dragon.eggState = "Ready"; GameState.Dragon.eyes = scannedEyes; GameState.Dragon.type = null; GameState.Dragon.spawnTargetTime = 0; }
-        } else {
-            if ("Ready".equals(GameState.Dragon.eggState) && System.currentTimeMillis() - GameState.Dragon.lastChatTime > 3000) {
-                GameState.Dragon.eyes = scannedEyes;
-                if (scannedEyes == 0) GameState.Dragon.playerEyes = 0;
+        String currentState = GameState.Dragon.eggState;
+        // チャット直後の1〜2秒はタブリスト側の更新がワンテンポ遅れるため、
+        // 古いタブ行で直前のチャット遷移を巻き戻さないよう猶予を設ける
+        boolean recentChat = System.currentTimeMillis() - GameState.Dragon.lastChatTime <= 3000;
+
+        if (scannedType != null) {
+            // 出現中は "Dragon spawned!" に加えて "Dragon: (Young)" が追加されるため、
+            // 種類行があれば foundDragonSpawned より優先して Hatched として扱う。
+            // ただし撃破チャット直後の古いタブ行による巻き戻し(Respawning -> Hatched)だけ防ぐ
+            if ("Respawning".equals(currentState) && recentChat) return;
+            markHatched(client, scannedType);
+        } else if (foundEggRespawning) {
+            // 卵再出現チャット直後の古いタブ行による巻き戻し(Ready -> Respawning)だけ防ぐ
+            if ("Ready".equals(currentState) && recentChat) return;
+            GameState.Dragon.eggState = "Respawning";
+            GameState.Dragon.eyes = 0;
+            GameState.Dragon.playerEyes = 0;
+            GameState.Dragon.type = null;
+            GameState.Dragon.spawnTargetTime = 0;
+        } else if (foundDragonSpawned) {
+            // "Dragon spawned!" は主に孵化中(Hatching)に出る。
+            // 既に Hatched のときは古いタブ行で Hatching へ戻さない。撃破直後も戻さない
+            if ("Hatched".equals(currentState)) return;
+            if ("Respawning".equals(currentState) && recentChat) return;
+            if (!"Hatching".equals(currentState)) {
+                GameState.Dragon.eggState = "Hatching";
+                GameState.Dragon.eyes = 8;
+                GameState.Dragon.type = null;
+            }
+        } else if (foundEyePlaced) {
+            // 8/8 設置や出現チャット直後の古い "Eyes placed" による巻き戻しだけ防ぐ
+            if (("Hatching".equals(currentState) || "Hatched".equals(currentState)) && recentChat) return;
+            if ("Ready".equals(currentState) && recentChat) return;
+            GameState.Dragon.eggState = "Ready";
+            GameState.Dragon.eyes = scannedEyes;
+            GameState.Dragon.type = null;
+            GameState.Dragon.spawnTargetTime = 0;
+            if (scannedEyes == 0) GameState.Dragon.playerEyes = 0;
+        }
+    }
+
+    /**
+     * サイドバーの "Dragon HP:" 検知によるフォールバック同期。
+     * タブリストが "Dragon spawned!" のまま遅れている場合でも、サイドバーに生存中の HP が
+     * 出ていれば既にスポーン済み(Hatched)として確定し、読み込み済みエンティティから種類も補完する
+     */
+    public static void syncFromSidebarHealth(Minecraft client) {
+        if (!GameState.Server.isTheEnd()) return;
+        String hp = GameState.Dragon.health;
+        if (hp == null || hp.isEmpty() || "0".equals(hp.trim())) return;
+
+        String currentState = GameState.Dragon.eggState;
+        boolean recentChat = System.currentTimeMillis() - GameState.Dragon.lastChatTime <= 3000;
+        if ("Respawning".equals(currentState) && recentChat) return;
+
+        String detectedType = GameState.Dragon.type != null ? GameState.Dragon.type : findDragonTypeFromEntities(client);
+        if (!"Hatched".equals(currentState) || (GameState.Dragon.type == null && detectedType != null)) {
+            markHatched(client, detectedType);
+        }
+    }
+
+    private static void markHatched(Minecraft client, String dragonType) {
+        boolean alreadyHatchedSameType = "Hatched".equals(GameState.Dragon.eggState)
+                && dragonType != null && dragonType.equals(GameState.Dragon.type);
+        GameState.Dragon.eggState = "Hatched";
+        GameState.Dragon.eyes = 8;
+        GameState.Dragon.spawnTargetTime = 0;
+        if (dragonType != null) {
+            GameState.Dragon.type = dragonType;
+            if (!alreadyHatchedSameType && isAlertEnabledFor(dragonType)) {
+                final String finalType = dragonType;
+                client.execute(() -> showDragonSpawnAlert(client, finalType));
             }
         }
+    }
+
+    private static String findDragonTypeFromEntities(Minecraft client) {
+        if (client.level == null) return null;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            Component customName = entity.getCustomName();
+            if (customName == null) continue;
+            Matcher m = ModConstants.DRAGON_ENTITY_TYPE_PATTERN.matcher(customName.getString());
+            if (m.find()) return normalizeDragonType(m.group(1));
+        }
+        return null;
+    }
+
+    private static String normalizeDragonType(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        DragonAlertType known = DragonAlertType.fromTypeName(trimmed);
+        return known != null ? known.typeName() : trimmed;
     }
 }

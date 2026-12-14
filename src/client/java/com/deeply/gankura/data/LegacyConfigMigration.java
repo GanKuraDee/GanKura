@@ -71,6 +71,7 @@ final class LegacyConfigMigration {
         if (formerGeneralHud != null) applyFields(formerGeneralHud, ModConfig.Combat.class);
         ModConfig.expandedAccordions = openAccordions(root);
         InventoryButtonStore.importLegacy(objectOrNull(root, "inventoryButtons"));
+        MobVisualStore.importLegacyTargets(objectOrNull(root, "mobVisuals"));
 
         markDone(legacy);
         LOGGER.info("Imported the old GanKura config into config/{}.jsonc", ModConfig.CONFIG_ID);

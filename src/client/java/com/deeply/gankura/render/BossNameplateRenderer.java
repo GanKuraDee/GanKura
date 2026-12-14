@@ -44,7 +44,7 @@ public class BossNameplateRenderer {
 
         for (Map.Entry<Entity, String> entry : EntityHighlightManager.nameplateEntities.entrySet()) {
             Entity entity = entry.getKey();
-            if (entity.isRemoved()) continue;
+            if (EntityHighlightManager.isDeadForVisual(entity)) continue;
 
             // 補間済み座標を使い、tick間でも滑らかにモブへ追従させる
             Vec3 center = entity.getPosition(partialTicks).add(0, EntityHighlightManager.renderAnchorHeight(entity), 0);
