@@ -36,11 +36,14 @@ public class HudEditorScreen extends Screen {
     private static final int MENU_ITEM_H = 18;
     private static final int MENU_ITEM_GAP = 2;
     private static final int MENU_ITEM_STEP = MENU_ITEM_H + MENU_ITEM_GAP;
+    private static final int CONFIRM_W = 248;
+    private static final int CONFIRM_H = 100;
 
     // null は「すべて表示」
     private HudCategory selectedCategory = null;
     private boolean dockAtTop = false;
     private boolean categoryDropdownOpen = false;
+    private boolean confirmResetOpen = false;
 
     private HudElement draggingElement = null;
     private HudElement selectedElement = null;
@@ -62,11 +65,17 @@ public class HudEditorScreen extends Screen {
     private int resetX, resetW;
     private int doneX, doneW;
 
+    private final Screen parent;
     private final List<HudCategory> allCategories = new ArrayList<>();
-    private final GanKuraUi.TooltipTracker tooltip = new GanKuraUi.TooltipTracker();
+    private final GanKuraUi.Viewport confirmViewport = new GanKuraUi.Viewport();
 
     public HudEditorScreen() {
+        this(null);
+    }
+
+    public HudEditorScreen(Screen parent) {
         super(Component.literal("GanKura HUD Editor"));
+        this.parent = parent;
         allCategories.add(null);
         allCategories.addAll(List.of(HudCategory.values()));
     }
@@ -80,7 +89,7 @@ public class HudEditorScreen extends Screen {
         if (!scrollRegistered) {
             scrollRegistered = true;
             ScreenMouseEvents.beforeMouseScroll(this).register((screen, mouseX, mouseY, h, v) -> {
-                if (isInsideDockOrDropdown(mouseX, mouseY)) return;
+                if (confirmResetOpen || isInsideDockOrDropdown(mouseX, mouseY)) return;
 
                 float scroll = (float) v * 0.1f;
                 for (HudElement element : HudConfig.ELEMENTS) {
@@ -124,6 +133,7 @@ public class HudEditorScreen extends Screen {
         flipX = catBtnX + catBtnW + 6;
         resetX = flipX + flipW + 4;
         doneX = resetX + resetW + 4;
+        confirmViewport.update(this.width, this.height, CONFIRM_W, CONFIRM_H, 8);
     }
 
     private double toDockX(double screenX) {
@@ -184,12 +194,10 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        tooltip.beginFrame();
-
         // 背景の半透明暗幕
         graphics.fill(0, 0, this.width, this.height, 0x99050810);
 
-        boolean mouseOverUi = draggingElement == null && isInsideDockOrDropdown(mouseX, mouseY);
+        boolean mouseOverUi = confirmResetOpen || (draggingElement == null && isInsideDockOrDropdown(mouseX, mouseY));
 
         // ドラッグ中のスナップ補助線 (HUD 要素の背面に描く)
         if (draggingElement != null) {
@@ -250,21 +258,24 @@ public class HudEditorScreen extends Screen {
             }
         }
 
-        int dockMouseX = toDockXi(mouseX);
-        int dockMouseY = toDockYi(mouseY);
+        int dockMouseX = confirmResetOpen ? -1000 : toDockXi(mouseX);
+        int dockMouseY = confirmResetOpen ? -1000 : toDockYi(mouseY);
         graphics.pose().pushMatrix();
         graphics.pose().translate(dockOriginX, dockOriginY);
         if (dockScale != 1.0F) {
             graphics.pose().scale(dockScale, dockScale);
         }
         drawDock(graphics, dockMouseX, dockMouseY);
-        if (categoryDropdownOpen) {
+        if (categoryDropdownOpen && !confirmResetOpen) {
             drawCategoryDropdown(graphics, dockMouseX, dockMouseY);
         }
         graphics.pose().popMatrix();
 
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        tooltip.render(graphics, font, mouseX, mouseY, this.width);
+
+        if (confirmResetOpen) {
+            drawResetConfirmModal(graphics, mouseX, mouseY);
+        }
     }
 
     private void drawDock(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -283,7 +294,6 @@ public class HudEditorScreen extends Screen {
         boolean catHover = GanKuraUi.inside(mouseX, mouseY, catBtnX, btnY, catBtnW, BTN_H);
         if (catHover) {
             graphics.requestCursor(CursorTypes.POINTING_HAND);
-            tooltip.offer("Click to switch HUD category · Drag HUDs (Shift: free) · Scroll: scale · R-Click: 1x · Arrows: nudge");
         }
         int catBg = categoryDropdownOpen ? GanKuraUi.CARD_ACTIVE
                 : (catHover ? GanKuraUi.CARD_HOVER : GanKuraUi.INPUT_BG);
@@ -310,18 +320,44 @@ public class HudEditorScreen extends Screen {
                 catBtnX + catBtnW - caretW - 5, btnY + 4,
                 categoryDropdownOpen ? GanKuraUi.BRAND_ICE : GanKuraUi.TEXT_SECONDARY, false);
 
-        if (GanKuraUi.drawActionPill(graphics, font, flipX, btnY, flipW, BTN_H,
-                dockAtTop ? "▼" : "▲", GanKuraUi.BRAND_ICE, false, true, mouseX, mouseY)) {
-            tooltip.offer(dockAtTop ? "Move dock to bottom" : "Move dock to top");
-        }
-        if (GanKuraUi.drawActionPill(graphics, font, resetX, btnY, resetW, BTN_H,
-                resetLabel(), GanKuraUi.ACCENT_RED, false, true, mouseX, mouseY)) {
-            tooltip.offer("Reset positions and scales for "
-                    + (selectedCategory == null ? "all HUDs." : selectedCategory.label() + " HUDs."));
-        }
-        if (GanKuraUi.drawActionPill(graphics, font, doneX, btnY, doneW, BTN_H,
-                "Done", GanKuraUi.BRAND_ICE, true, true, mouseX, mouseY)) {
-            tooltip.offer("Save HUD layout and close.");
+        GanKuraUi.drawActionPill(graphics, font, flipX, btnY, flipW, BTN_H,
+                dockAtTop ? "▼" : "▲", GanKuraUi.BRAND_ICE, false, true, mouseX, mouseY);
+        GanKuraUi.drawActionPill(graphics, font, resetX, btnY, resetW, BTN_H,
+                resetLabel(), GanKuraUi.ACCENT_RED, false, true, mouseX, mouseY);
+        GanKuraUi.drawActionPill(graphics, font, doneX, btnY, doneW, BTN_H,
+                "Done", GanKuraUi.BRAND_ICE, true, true, mouseX, mouseY);
+    }
+
+    private void drawResetConfirmModal(GuiGraphicsExtractor graphics, int screenMouseX, int screenMouseY) {
+        graphics.fill(0, 0, this.width, this.height, 0x9904070E);
+
+        int vx = confirmViewport.toVirtualXi(screenMouseX);
+        int vy = confirmViewport.toVirtualYi(screenMouseY);
+        confirmViewport.push(graphics);
+        try {
+            GanKuraUi.drawWindowShell(graphics, 0, 0, CONFIRM_W, CONFIRM_H, 0);
+            GanKuraUi.drawHeaderTitle(graphics, font, 0, 0, "Confirm Reset");
+            GanKuraUi.drawCloseButton(graphics, CONFIRM_W - 24, 5, vx, vy);
+
+            String line1 = selectedCategory == null
+                    ? "Reset all HUD positions and scales?"
+                    : "Reset " + selectedCategory.label() + " HUD positions and scales?";
+            String line2 = "Positions and scales will return to default.";
+            graphics.centeredText(font, Component.literal(line1), CONFIRM_W / 2, 41, GanKuraUi.TEXT_PRIMARY);
+            graphics.centeredText(font, Component.literal(line2), CONFIRM_W / 2, 54, GanKuraUi.TEXT_SECONDARY);
+
+            int btnW = 78;
+            int btnH = 18;
+            int gap = 10;
+            int startX = (CONFIRM_W - (btnW * 2 + gap)) / 2;
+            int actionY = CONFIRM_H - btnH - 10;
+
+            GanKuraUi.drawActionPill(graphics, font, startX, actionY, btnW, btnH,
+                    "Cancel", GanKuraUi.BRAND_ICE, false, true, vx, vy);
+            GanKuraUi.drawActionPill(graphics, font, startX + btnW + gap, actionY, btnW, btnH,
+                    "Reset", GanKuraUi.ACCENT_RED, true, true, vx, vy);
+        } finally {
+            confirmViewport.pop(graphics);
         }
     }
 
@@ -376,6 +412,35 @@ public class HudEditorScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
+
+        // リセット確認モーダルが開いているときは最優先で処理
+        if (confirmResetOpen) {
+            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                double vx = confirmViewport.toVirtualX(mouseX);
+                double vy = confirmViewport.toVirtualY(mouseY);
+                int btnW = 78;
+                int btnH = 18;
+                int gap = 10;
+                int startX = (CONFIRM_W - (btnW * 2 + gap)) / 2;
+                int actionY = CONFIRM_H - btnH - 10;
+
+                if (GanKuraUi.inside(vx, vy, startX + btnW + gap, actionY, btnW, btnH)) {
+                    HudConfig.resetToDefault(selectedCategory);
+                    confirmResetOpen = false;
+                    GanKuraUi.playClick(minecraft);
+                    return true;
+                }
+                if (GanKuraUi.inside(vx, vy, startX, actionY, btnW, btnH)
+                        || GanKuraUi.inside(vx, vy, CONFIRM_W - 24, 5, 18, 18)
+                        || !GanKuraUi.inside(vx, vy, 0, 0, CONFIRM_W, CONFIRM_H)) {
+                    confirmResetOpen = false;
+                    GanKuraUi.playClick(minecraft);
+                    return true;
+                }
+            }
+            return true;
+        }
+
         double dockMouseX = toDockX(mouseX);
         double dockMouseY = toDockY(mouseY);
 
@@ -444,7 +509,9 @@ public class HudEditorScreen extends Screen {
                     return true;
                 }
                 if (GanKuraUi.inside(dockMouseX, dockMouseY, resetX, btnY, resetW, BTN_H)) {
-                    HudConfig.resetToDefault(selectedCategory);
+                    categoryDropdownOpen = false;
+                    confirmResetOpen = true;
+                    draggingElement = null;
                     GanKuraUi.playClick(minecraft);
                     return true;
                 }
@@ -487,6 +554,7 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (confirmResetOpen) return true;
         if (draggingElement != null) {
             int rawX = draggingElement.clampX((int) event.x() - dragOffsetX, this.width);
             int rawY = draggingElement.clampY((int) event.y() - dragOffsetY, this.height);
@@ -506,6 +574,13 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (confirmResetOpen) {
+            if (event.isEscape()) {
+                confirmResetOpen = false;
+                GanKuraUi.playClick(minecraft);
+            }
+            return true;
+        }
         if (categoryDropdownOpen && event.isEscape()) {
             categoryDropdownOpen = false;
             return true;
@@ -624,6 +699,10 @@ public class HudEditorScreen extends Screen {
     @Override
     public void onClose() {
         HudConfig.save();
+        if (minecraft != null) {
+            minecraft.gui.setScreen(parent);
+            return;
+        }
         super.onClose();
     }
 

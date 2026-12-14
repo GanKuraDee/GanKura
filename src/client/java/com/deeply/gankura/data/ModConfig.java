@@ -189,7 +189,7 @@ public final class ModConfig {
         public static final Runnable openHudEditor = () -> {
             // ボタンが押されたら、マイクラの画面をHudEditorScreenに切り替える
             Minecraft.getInstance().execute(() -> {
-                Minecraft.getInstance().gui.setScreen(new HudEditorScreen());
+                Minecraft.getInstance().gui.setScreen(new HudEditorScreen(Minecraft.getInstance().gui.screen()));
             });
         };
     }
