@@ -9,7 +9,10 @@ Open the settings screen with `/gankura`. The sections below follow its order an
 <details>
 <summary>Edit HUD Locations</summary>
 
-  - Move and scale every HUD this mod draws. Also opens with `/gankura hud`.
+  - Move and scale every HUD this mod draws. Also opens directly with `/gankura hud`.
+  - Drag HUDs to reposition with automatic snapping to the screen center and other HUD edges (hold `Shift` for free placement).
+  - Scroll over a HUD to scale, right-click to reset its scale, or select and press arrow keys (`Shift` for 5px) to nudge.
+  - Floating dock with a category filter dropdown, top/bottom dock position toggle, and Reset confirmation dialog.
 </details>
 
 <details>
@@ -18,7 +21,8 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - Hide Damage Splash
   - Hide Fire Overlay
   - Hide Death Animation
-  - Cocoon Catch Title
+  - Cocoon Catch Title - Shows a title when you cocoon a mob or Slayer Boss.
+  - Rare Drop Sound - Sound (Level Up, SkyBlock Rare Drop, RNG Fanfare, Crystal Chime, XP Orb Chime, Challenge Fanfare, Totem, Mute), Test Sound
   - Slayer - Boss Spawn Title, Miniboss Spawn Title
   - Ragnarock - Cast Title, Strength in Chat, Cancel Title, Countdown HUD
   - Arrow Poison Indicator
@@ -34,7 +38,7 @@ Open the settings screen with `/gankura`. The sections below follow its order an
       - Tracker HUD - Show Loot, Show Archive, Show DPS
       - Rare Drop Settings - Notification, Tracked Drops
 ![Rare Drop Notification](https://cdn.modrinth.com/data/cached_images/083fb73c0c606473ca634b7548aca070825fc15f.png)
-      - World Location Display - Show Text, Show Beacon Beam, Show Tracer
+      - World Location Display - Show Text, Show Beacon Beam, Show Tracer (color-coded for Stages 1–3, Stage 4, and Stage 5)
 ![End Stone Protector World Location Display](https://cdn.modrinth.com/data/cached_images/f0cd9155cc45df09483a68779fc5cbeaa1ef9054.png)
       - Stage 4 Alert / Stage 5 Alert - Show Title, Play Sound
 ![End Stone Protector Stage Announce](https://cdn.modrinth.com/data/cached_images/a7793cf8866fd46f7ff8347aba825bc6922b3bbc.png)
@@ -80,9 +84,9 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - Critter Safari
     - Captured Critters HUD
     - Floor Drops
-    - Honeybug - Bee Nest Waypoints
-    - Scrappy - Fish Highlight
-    - Rockmite - Mound Highlight
+    - Honeybug - Bee Nest Waypoints, Hide When Captured
+    - Scrappy - Fish Highlight, Hide When Captured
+    - Rockmite - Mound Highlight, Hide When Captured
     - Wumpa - Spawn Title, Capsule Usage Message, Re-enter Waypoint
     - Doomspiral - Capsule Usage Message
     - Macaw - Spawn Title
@@ -96,14 +100,14 @@ Open the settings screen with `/gankura`. The sections below follow its order an
   - Low Bait Alert - Enable, Threshold
   - Cast Timer - Enable, Start on Liquid Touch
   - Hotspot
-    - Radar Guess - Reads the Hotspot Radar trail and marks where the hotspot should be.
+    - Radar Guess - Reads the Hotspot Radar trail and marks where the hotspot should be, with an optional tracer.
     - Gone Title
-    - Circle - Draws the hotspot edge as a circle, coloured by its perk.
+    - Circle - Draws the hotspot edge as a circle, coloured by its perk, with an option to hide particles.
     - Found Alert - Title, sound, temporary waypoint and tracer when a hotspot with the perks
       you picked shows up, plus a button to share its coordinates.
   - Lava as Water - Draws lava with the water texture and clears the orange view inside it,
     on Crimson Isle or everywhere.
-  - Golden Fish - Highlight, Tracer, Throw Rod Warning, spawn window timer
+  - Golden Fish - Highlight, Tracer, Throw Rod Warning, spawn window timer, Goldfin Shard level
 </details>
 
 <details>
@@ -120,9 +124,9 @@ Open the settings screen with `/gankura`. The sections below follow its order an
 <details>
 <summary>General HUD</summary>
 
-  - Armor HUD
-  - Equipment HUD
-  - Yaw and Pitch HUD
+  - Armor HUD - Enable, Orientation (Horizontal / Vertical)
+  - Equipment HUD - Enable, Orientation (Horizontal / Vertical)
+  - Yaw and Pitch HUD - Enable, Yaw / Pitch Decimal Precision
   - Pet HUD
   - TPS HUD
   - Day HUD
@@ -130,8 +134,14 @@ Open the settings screen with `/gankura`. The sections below follow its order an
 
 <details>
 <summary>Mob Visuals</summary>
-  
-  - Configure Highlight, Tracer, Nameplate, and area-specific options individually per mob from the Mob Visuals screen (`/gankura mobs`, or the button in Mob Visuals settings).
+
+  - Open the dedicated Mob Visuals screen via `/gankura mobs` or the button in Mob Visuals settings.
+  - **Global Controls** - Master switches for Highlight, Tracer (`Nearest` / `All`), and Nameplate (`Scale`, `HP`, `Capsule`).
+  - **Per-Mob Settings** - Toggle Highlight, Tracer, and Nameplate individually per mob, batch-toggle per category, or search across all categories.
+  - **Category Options**
+    - **Slayer** - `Only In Quest`, `Active Type Only`, `Own Boss Only`, and individual toggles for each Slayer type (`Revenant`, `Tarantula`, `Sven`, `Voidgloom`, `Inferno`, `Riftstalker`).
+    - **Sea Creatures** - Catch Title and Sound toggles.
+    - **Critter Safari** - `Hide Captured` toggle with per-critter keep-shown overrides.
 ![Mob Visuals 1](https://cdn.modrinth.com/data/cached_images/cedfcc59352699485521d31dd54cea2fdc8c0bf5.png)
 ![Mob Visuals 2](https://cdn.modrinth.com/data/cached_images/492e5e063322ab0882b7efb41fc43e0836a90fdc.png)
 
@@ -177,32 +187,21 @@ Open the settings screen with `/gankura`. The sections below follow its order an
 
 <details>
 <summary>Custom Waypoints</summary>
-  
+
 - **Commands:** `/gankura waypoint`, or `/gkw` for short
   - `/gkw` -> Open the Custom Waypoints screen.
-  - `/gkw add` -> Add a Waypoint at your current location.
-  - `/gkw add <name>` -> Add a named Waypoint at your current location.
-  - `/gkw list` -> List the Waypoints in the current area.
-  - `/gkw toggle` -> Show or hide the Waypoints.
-- **Add at my position / Add empty:**
-  - Add Waypoint to your current location / coordinates x:0,y:0,z:0
-- **Area:**
-  - '<, >' -> Switch between areas where you have created Waypoints.
-- **Group:** 
-  - '+' -> Add a Group 
-  - '<, >' -> Switch between the groups you have created
-  - '✎' -> Rename current group
-  - '✖' -> Remove current group
-- **Waypoint:**
-  - Name -> Name of Waypoint to display in the world
-  - X, Y, Z -> Coordinates of Waypoint
-  - Color -> Settings the color and fill opacity of the Waypoint
-  - Style:
-    - Both -> Outline and Fill
-    - Outline -> Displays only Outline
-    - Fill -> Displays only Fill
-  - '⇄' -> Move selected Waypoint to another group
-  - '✖' -> Remove selected Waypoint
+  - `/gkw add` -> Add a waypoint at your current location.
+  - `/gkw add <name>` -> Add a named waypoint at your current location.
+  - `/gkw list` -> List the waypoints in the current area.
+  - `/gkw toggle` -> Show or hide waypoints.
+- **Areas:** Select an area from the left sidebar, or click `Current Area` to jump back to where you are.
+- **Groups:** Click the group dropdown to switch groups (right-click a group in the list to toggle its visibility), or use `+`, rename, and delete to manage groups.
+- **Add Waypoint:** `+ At My Position` adds a waypoint at your current block; `+ Empty` adds one at `(0, 0, 0)`.
+- **Waypoint Rows:**
+  - **Name & X / Y / Z** -> Display name and block coordinates.
+  - **Color** -> Pick box color and fill opacity.
+  - **Style** -> `Both` (Outline + Fill), `Outline`, or `Fill`.
+  - **Toggle / Move / Delete** -> Show or hide individual waypoints, move them to another group, or remove them.
 ![Custom Waypoints 1](https://cdn.modrinth.com/data/cached_images/8b39be6a666a8a36f4844bc7f39bdd618cea4f0f.png)
 ![Custom Waypoints 2](https://cdn.modrinth.com/data/cached_images/c9685eeb75c9bd7a20cb900d570b24ac5010febe.png)
 </details>
@@ -237,7 +236,7 @@ Buttons placed around inventory menus that run a command when clicked. Ported fr
 <summary>Interface</summary>
 
   - Highlight Opacity
-  - Search Input Screen - Replaces the Bazaar and Auction House sign editor with a text box.
+  - Search Input Screen - Replaces Hypixel search signs (Auction House, Bazaar, etc.) with a text box that submits with `Enter`.
   - Inventory - Hide Potion Effects, Hide Background Dim, Hide Recipe Book
   - Tab List - Hide Ads, Hide Ping Icons, Hide Extra Heads, Compact Columns, Fit Column Width, Shrink To Fit
   - Tooltips - Scrollable Tooltips, Invert Tooltip Scroll, Tooltip From Top
