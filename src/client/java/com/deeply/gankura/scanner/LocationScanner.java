@@ -34,34 +34,48 @@ public class LocationScanner {
                         ? ModConstants.GAME_TYPE_SKYBLOCK
                         : "Unknown";
 
-        GameState.Slayer.activeQuest = GameState.Server.isSkyblock()
-                ? readActiveSlayerQuest(client)
-                : null;
+        if (GameState.Server.isSkyblock()) {
+            updateSlayerQuestState(client);
+        } else {
+            GameState.Slayer.activeQuest = null;
+            GameState.Slayer.sidebarQuest = null;
+        }
     }
 
     /**
-     * サイドバーの "Slayer Quest" から進行中のスレイヤー種別を読む。
-     * "Boss slain!" や "Quest failed!" の間、およびクエスト未受注時は null を返す。
+     * サイドバーの "Slayer Quest" からスレイヤー種別を読む。
+     * activeQuest は "Boss slain!" / "Quest failed!" の間 null だが、
+     * sidebarQuest はサイドバーに出ている間ずっと保持し、lastQuest も更新する。
      */
-    private static MobVisual.SlayerType readActiveSlayerQuest(Minecraft client) {
+    private static void updateSlayerQuestState(Minecraft client) {
         List<String> lines = ScoreboardUtils.getSidebarLines(client);
         for (int i = 0; i + 1 < lines.size(); i++) {
             if (!"Slayer Quest".equalsIgnoreCase(ScoreboardUtils.stripColor(lines.get(i)).trim())) continue;
 
             String bossLine = ScoreboardUtils.stripColor(lines.get(i + 1)).trim();
             MobVisual.SlayerType type = MobVisual.SlayerType.fromSidebarBossLine(bossLine);
-            if (type == null) return null;
+            if (type == null) {
+                GameState.Slayer.activeQuest = null;
+                GameState.Slayer.sidebarQuest = null;
+                return;
+            }
+
+            GameState.Slayer.sidebarQuest = type;
+            GameState.Slayer.lastQuest = type;
 
             if (i + 2 < lines.size()) {
                 String statusLine = ScoreboardUtils.stripColor(lines.get(i + 2)).trim();
                 if (ModConstants.containsIgnoreCase(statusLine, "Boss slain!")
                         || ModConstants.containsIgnoreCase(statusLine, "Quest failed!")) {
-                    return null;
+                    GameState.Slayer.activeQuest = null;
+                    return;
                 }
             }
-            return type;
+            GameState.Slayer.activeQuest = type;
+            return;
         }
-        return null;
+        GameState.Slayer.activeQuest = null;
+        GameState.Slayer.sidebarQuest = null;
     }
 
     // タブリストからエリア名とサーバーIDを読む (TabListScannerから内容に変化があったときだけ呼ばれる)

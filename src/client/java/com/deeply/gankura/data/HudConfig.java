@@ -66,7 +66,8 @@ public class HudConfig {
                 new QuiverHud(),
                 new FerocityHud(),
                 new SoulflowHud(),
-                new RagnarockHud());
+                new RagnarockHud(),
+                new SlayerLootTrackerHud());
 
         register(HudCategory.GARDEN,
                 new VisitorStatusHud(),

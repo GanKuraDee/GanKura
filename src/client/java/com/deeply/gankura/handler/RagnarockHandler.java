@@ -228,7 +228,7 @@ public final class RagnarockHandler {
         }
 
         if (Math.abs(packet.getPitch() - CAST_PITCH) > PITCH_EPSILON) return;
-        if (!isWolfDeath(packet.getSound().value().location())) return;
+        if (!isCastCompleteSound(packet.getSound().value().location())) return;
 
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
@@ -318,10 +318,13 @@ public final class RagnarockHandler {
         return value == Math.floor(value) ? String.valueOf((long) value) : String.format(Locale.ROOT, "%.1f", value);
     }
 
-    // 狼の鳴き声は種類ごとに分かれている ("entity.wolf.death", "entity.wolf_angry.death" など)。
-    // どの種類で来ても拾えるよう、名前の形で見る
-    private static boolean isWolfDeath(Identifier sound) {
+    // 詠唱完了の音。Hypixel SkyBlock の新サウンド (hypixel_skyblock:mob.wolf_howl1 等) と、
+    // 従来のバニラ狼の死亡音 (entity.wolf*.death) の両方に対応する
+    private static boolean isCastCompleteSound(Identifier sound) {
         String path = sound.getPath();
+        if ("hypixel_skyblock".equals(sound.getNamespace()) && path.startsWith("mob.wolf_howl")) {
+            return true;
+        }
         return path.startsWith("entity.wolf") && path.endsWith(".death");
     }
 }

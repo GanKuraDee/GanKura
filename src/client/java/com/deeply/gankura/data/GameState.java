@@ -459,9 +459,14 @@ public class GameState {
     public static class Slayer {
         /** サイドバーで進行中のスレイヤークエスト種別 (未受注や Boss slain! / Quest failed! の間は null) */
         public static MobVisual.SlayerType activeQuest = null;
+        /** サイドバーに "Slayer Quest" が表示されている間の種別 (Boss slain! 等も含む) */
+        public static MobVisual.SlayerType sidebarQuest = null;
+        /** 直近に検出されたスレイヤー種別 (クエスト完了直後のドロップ紐付け用) */
+        public static MobVisual.SlayerType lastQuest = null;
 
         public static void reset() {
             activeQuest = null;
+            sidebarQuest = null;
         }
     }
 

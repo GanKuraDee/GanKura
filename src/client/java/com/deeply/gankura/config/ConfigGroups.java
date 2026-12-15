@@ -73,11 +73,12 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.combat.spidersDen.showBroodmotherStage4Duration", "gankura.config.combat.spidersDen.sep.broodmotherChatFolder");
         GROUP_OF.put("gankura.config.combat.spidersDen.showArachneStatusHud", "gankura.config.combat.spidersDen.sep.arachneSection");
         GROUP_OF.put("gankura.config.combat.spidersDen.showArachneWorldText", "gankura.config.combat.spidersDen.sep.arachneWorldLocationFolder");
-        GROUP_OF.put("gankura.config.combat.crimsonIsle.showCrimsonLootTrackerHud", "gankura.config.combat.crimsonIsle.sep.crimsonRareDropFolder");
         GROUP_OF.put("gankura.config.combat.crimsonIsle.enableCrimsonDropAlerts", "gankura.config.combat.crimsonIsle.sep.crimsonRareDropFolder");
         GROUP_OF.put("gankura.config.combat.crimsonIsle.trackedCrimsonDrops", "gankura.config.combat.crimsonIsle.sep.crimsonRareDropFolder");
         GROUP_OF.put("gankura.config.combat.crimsonIsle.showCrimsonIsleWorldText", "gankura.config.combat.crimsonIsle.sep.crimsonWorldLocationFolder");
         GROUP_OF.put("gankura.config.combat.crimsonIsle.enableMagmaBossSpawnTitle", "gankura.config.combat.crimsonIsle.sep.magmaBossSection");
+        GROUP_OF.put("gankura.config.combat.slayer.enableSlayerDropAlerts", "gankura.config.combat.slayer.sep.slayerRareDropFolder");
+        GROUP_OF.put("gankura.config.combat.slayer.trackedSlayerDrops", "gankura.config.combat.slayer.sep.slayerRareDropFolder");
         GROUP_OF.put("gankura.config.farming.solveDnaAnalyzer", "gankura.config.farming.sep.dnaFolder");
         GROUP_OF.put("gankura.config.farming.dnaAnalyzerMiddleClick", "gankura.config.farming.sep.dnaFolder");
         GROUP_OF.put("gankura.config.farming.blockDnaAnalyzerClose", "gankura.config.farming.sep.dnaFolder");
@@ -166,8 +167,6 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.combat.soulflowLowThreshold", "gankura.config.combat.sep.soulflowLowAlertFolder");
         GROUP_OF.put("gankura.config.combat.rareDropSound", "gankura.config.combat.sep.rareDropSoundFolder");
         GROUP_OF.put("gankura.config.combat.testRareDropSound", "gankura.config.combat.sep.rareDropSoundFolder");
-        GROUP_OF.put("gankura.config.combat.enableSlayerBossSpawnTitle", "gankura.config.combat.sep.slayerFolder");
-        GROUP_OF.put("gankura.config.combat.enableSlayerMinibossSpawnTitle", "gankura.config.combat.sep.slayerFolder");
         GROUP_OF.put("gankura.config.combat.enableRagnarockCastTitle", "gankura.config.combat.sep.ragnarockFolder");
         GROUP_OF.put("gankura.config.combat.showRagnarockStrengthChat", "gankura.config.combat.sep.ragnarockFolder");
         GROUP_OF.put("gankura.config.combat.enableRagnarockCancelTitle", "gankura.config.combat.sep.ragnarockFolder");
@@ -319,6 +318,7 @@ public final class ConfigGroups {
         ALL.add("gankura.config.combat.crimsonIsle.sep.crimsonRareDropFolder");
         ALL.add("gankura.config.combat.crimsonIsle.sep.crimsonWorldLocationFolder");
         ALL.add("gankura.config.combat.crimsonIsle.sep.magmaBossSection");
+        ALL.add("gankura.config.combat.slayer.sep.slayerRareDropFolder");
         ALL.add("gankura.config.farming.sep.dnaFolder");
         ALL.add("gankura.config.farming.garden.sep.visitorFolder");
         ALL.add("gankura.config.farming.garden.sep.visitorTitleFolder");
@@ -368,7 +368,6 @@ public final class ConfigGroups {
         ALL.add("gankura.config.generalHud.sep.yawPitchHudFolder");
         ALL.add("gankura.config.combat.sep.soulflowLowAlertFolder");
         ALL.add("gankura.config.combat.sep.rareDropSoundFolder");
-        ALL.add("gankura.config.combat.sep.slayerFolder");
         ALL.add("gankura.config.combat.sep.ragnarockFolder");
         ALL.add("gankura.config.interfaceSettings.sep.betterInventoryFolder");
         ALL.add("gankura.config.interfaceSettings.sep.tabListFolder");

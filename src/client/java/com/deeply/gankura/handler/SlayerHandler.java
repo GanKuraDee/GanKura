@@ -1,7 +1,11 @@
 package com.deeply.gankura.handler;
 
+import com.deeply.gankura.data.GameState;
+import com.deeply.gankura.data.MobVisual;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.data.SlayerLootStore;
+import com.deeply.gankura.data.SlayerRareDropTier;
 import com.deeply.gankura.util.NotificationUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -17,7 +21,7 @@ public class SlayerHandler {
     public static void handleMessage(Component message, String unformattedMsg, Minecraft client) {
         Matcher bossMatcher = ModConstants.SLAYER_BOSS_SPAWN_PATTERN.matcher(unformattedMsg);
         if (bossMatcher.matches()) {
-            if (ModConfig.Combat.enableSlayerBossSpawnTitle) {
+            if (ModConfig.Combat.Slayer.enableSlayerBossSpawnTitle) {
                 MutableComponent title = Component.literal("SLAYER BOSS!")
                         .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
                 MutableComponent subtitle = extractStyledName(message, unformattedMsg, bossMatcher);
@@ -28,24 +32,70 @@ public class SlayerHandler {
 
         Matcher minibossMatcher = ModConstants.SLAYER_MINIBOSS_SPAWN_PATTERN.matcher(unformattedMsg);
         if (minibossMatcher.matches()) {
-            if (ModConfig.Combat.enableSlayerMinibossSpawnTitle) {
+            if (ModConfig.Combat.Slayer.enableSlayerMinibossSpawnTitle) {
                 MutableComponent title = Component.literal("MINIBOSS!")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
                 MutableComponent subtitle = extractStyledName(message, unformattedMsg, minibossMatcher);
                 client.execute(() -> NotificationUtils.showTitle(client, title, subtitle));
             }
+            return;
+        }
+
+        if (!GameState.Server.isSkyblock()) return;
+
+        Matcher dropMatcher = ModConstants.SLAYER_RARE_DROP_PATTERN.matcher(unformattedMsg);
+        if (dropMatcher.matches()) {
+            MutableComponent itemComponent = extractStyledGroup(message, unformattedMsg, dropMatcher, 2, ChatFormatting.GOLD);
+            MobVisual.SlayerType slayerType = GameState.Slayer.sidebarQuest != null
+                    ? GameState.Slayer.sidebarQuest
+                    : GameState.Slayer.lastQuest;
+            int count = SlayerLootStore.recordDrop(slayerType, itemComponent);
+
+            if (!ModConfig.Combat.Slayer.enableSlayerDropAlerts) return;
+            SlayerRareDropTier tier = SlayerRareDropTier.fromChatHeader(dropMatcher.group(1));
+            if (tier == null || !isTracked(tier)) return;
+
+            if (client.player != null) {
+                MutableComponent chatMsg = Component.empty()
+                        .append(client.player.getDisplayName())
+                        .append(Component.literal(" has obtained ").withStyle(ChatFormatting.YELLOW))
+                        .append(NotificationUtils.deepCopy(itemComponent))
+                        .append(Component.literal("!").withStyle(ChatFormatting.YELLOW));
+                if (count > 0) {
+                    chatMsg.append(Component.literal(" (#" + count + ")").withStyle(ChatFormatting.GRAY));
+                }
+                NotificationUtils.sendSystemChatNextTick(chatMsg);
+            }
+
+            MutableComponent title = extractStyledGroup(message, unformattedMsg, dropMatcher, 1, ChatFormatting.LIGHT_PURPLE);
+            Component subtitle = count > 0 ? NotificationUtils.dropSubtitle(itemComponent, count) : itemComponent;
+            client.execute(() -> NotificationUtils.queueCustomDropAlert(client, title, subtitle, true));
         }
     }
 
+    private static boolean isTracked(SlayerRareDropTier tier) {
+        SlayerRareDropTier[] tracked = ModConfig.Combat.Slayer.trackedSlayerDrops;
+        if (tracked == null) return false;
+        for (SlayerRareDropTier entry : tracked) {
+            if (entry == tier) return true;
+        }
+        return false;
+    }
+
     private static MutableComponent extractStyledName(Component message, String unformattedMsg, Matcher matcher) {
-        int start = matcher.start(1);
-        int end = matcher.end(1);
+        return extractStyledGroup(message, unformattedMsg, matcher, 1, ChatFormatting.YELLOW);
+    }
+
+    private static MutableComponent extractStyledGroup(Component message, String unformattedMsg,
+                                                       Matcher matcher, int group, ChatFormatting fallbackColor) {
+        int start = matcher.start(group);
+        int end = matcher.end(group);
         while (start < end && Character.isWhitespace(unformattedMsg.charAt(start))) start++;
         while (end > start && Character.isWhitespace(unformattedMsg.charAt(end - 1))) end--;
 
         MutableComponent styled = sliceStyled(message, start, end);
         if (!styled.getString().isEmpty()) return styled;
-        return Component.literal(matcher.group(1).trim()).withStyle(ChatFormatting.YELLOW);
+        return Component.literal(matcher.group(group).trim()).withStyle(fallbackColor);
     }
 
     // チャット Component から [start, end) の可視文字範囲を元の色のまま切り出す。
