@@ -44,6 +44,10 @@
       "table": 0,
       "max": 5
     },
+    "Butcher": {
+      "table": 5,
+      "max": 7
+    },
     "Caster": {
       "table": 5,
       "max": 6

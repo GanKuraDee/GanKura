@@ -276,6 +276,11 @@ public class ModConstants {
     public static final Pattern SLAYER_MINIBOSS_SPAWN_PATTERN =
             Pattern.compile("^\\s*MINIBOSS!\\s+(?:The|An?)\\s+(?:☠\\s*)?(.+?)\\s+spawned!\\s*$", Pattern.CASE_INSENSITIVE);
 
+    // "VERY RARE DROP! (Shriveled Wasp)" / "CRAZY RARE DROP! (Shriveled Wasp) (+253% ✯ Magic Find)" / "INSANE DROP! (Primordial Eye)"
+    // アイテム名自体に括弧を含むケース (例: Enchanted Book (Smite VII)) にも対応するため、末尾の (+...) だけを任意サフィックスとして除外する
+    public static final Pattern SLAYER_RARE_DROP_PATTERN =
+            Pattern.compile("^\\s*(VERY RARE DROP!|CRAZY RARE DROP!|INSANE DROP!)\\s+\\((.+?)\\)(?:\\s+\\(\\+[^)]*\\))*\\s*$");
+
     // "CAPTURE! You caught a Troodon and gained a Troodon Shard!"
     // シャードが複数落ちると "gained 2x Troodon Shard!" のように個数表記へ変わるため、
     // 獲得側の文面は個数・冠詞を問わず素通しにし、捕まえた側の名前だけを取る

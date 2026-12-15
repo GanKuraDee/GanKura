@@ -1,6 +1,5 @@
 package com.deeply.gankura.config;
 
-import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.mixin.ResourcefulConfigScreenAccessor;
 import com.deeply.gankura.mixin.ResourcefulListWidgetAccessor;
 import com.teamresourceful.resourcefulconfig.api.types.ResourcefulConfigButton;
@@ -13,7 +12,6 @@ import com.teamresourceful.resourcefulconfig.client.components.options.OptionsLi
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,6 +38,9 @@ public final class ConfigAccordions {
     // 行ごとの字下げ。一覧を組み直すたびに行は作り直されるので、古い行は勝手に消えていく
     private static final Map<ListWidget.Item, Integer> INDENTS = new WeakHashMap<>();
 
+    // 開いている折りたたみ見出し（メモリ上のみで保持し、ゲーム再起動時はすべて閉じた状態から始まる）
+    private static final Set<String> EXPANDED = new LinkedHashSet<>();
+
     private ConfigAccordions() {
     }
 
@@ -52,7 +53,6 @@ public final class ConfigAccordions {
 
         // 検索中は、畳んだ見出しの下にある一致も見えるよう全部開いて出す
         boolean searching = isSearching();
-        Set<String> expanded = expandedSet();
         Set<String> shown = new HashSet<>();
 
         populating = true;
@@ -62,7 +62,7 @@ public final class ConfigAccordions {
                 List<String> chain = chainOf(ConfigGroups.GROUP_OF.get(keyOf(element)));
                 for (int depth = 0; depth < chain.size() && visible; depth++) {
                     String group = chain.get(depth);
-                    boolean open = searching || expanded.contains(group);
+                    boolean open = searching || EXPANDED.contains(group);
                     if (shown.add(group)) {
                         AccordionHeaderItem header = new AccordionHeaderItem(group, open, searching);
                         INDENTS.put(header, depth * INDENT_STEP);
@@ -95,11 +95,9 @@ public final class ConfigAccordions {
         return indent == null ? 0 : indent;
     }
 
-    /** 見出しを開く・閉じる。開閉の状態は設定ファイルに残る */
+    /** 見出しを開く・閉じる。開閉の状態はゲーム終了時にリセットされる */
     public static void toggle(String group) {
-        Set<String> expanded = expandedSet();
-        if (!expanded.remove(group)) expanded.add(group);
-        ModConfig.expandedAccordions = expanded.toArray(new String[0]);
+        if (!EXPANDED.remove(group)) EXPANDED.add(group);
         refresh();
     }
 
@@ -120,12 +118,6 @@ public final class ConfigAccordions {
         if (!(Minecraft.getInstance().gui.screen() instanceof ConfigScreen screen)) return false;
         var context = ((ResourcefulConfigScreenAccessor) screen).gankura$getContext();
         return context != null && !context.getQuery().isBlank();
-    }
-
-    private static Set<String> expandedSet() {
-        Set<String> set = new LinkedHashSet<>();
-        if (ModConfig.expandedAccordions != null) Collections.addAll(set, ModConfig.expandedAccordions);
-        return set;
     }
 
     /** 見出しを外側から順に並べる */

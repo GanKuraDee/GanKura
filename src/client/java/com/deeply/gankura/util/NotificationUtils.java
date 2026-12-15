@@ -69,7 +69,10 @@ public class NotificationUtils {
     private static final int DROP_MIN_STAY_WHEN_QUEUED_TICKS = 40;
 
     // 同一ボスから複数ドロップしたときにタイトルを上書きで見落とさないよう順番に表示するキュー
-    private static final Deque<Component> dropSubtitleQueue = new ArrayDeque<>();
+    private record DropAlert(Component title, Component subtitle, boolean playSound) {
+    }
+
+    private static final Deque<DropAlert> dropAlertQueue = new ArrayDeque<>();
     private static boolean dropTitleActive = false;
     private static int dropTitleElapsedTicks = 0;
 
@@ -89,21 +92,42 @@ public class NotificationUtils {
     }
 
     private static final List<ScheduledSound> scheduledSounds = new ArrayList<>();
+    // ALLOW_GAME 中に同期送信すると元メッセージより上に並んでしまうため、次 tick に回すチャット通知キュー
+    private static final Deque<Component> deferredSystemChats = new ArrayDeque<>();
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(NotificationUtils::tick);
     }
 
     public static void resetDropAlerts() {
-        dropSubtitleQueue.clear();
+        dropAlertQueue.clear();
         dropTitleActive = false;
         dropTitleElapsedTicks = 0;
         scheduledSounds.clear();
+        deferredSystemChats.clear();
     }
 
     private static void tick(Minecraft client) {
         tickScheduledSounds(client);
+        tickDeferredChats(client);
         tickDropAlerts(client);
+    }
+
+    private static void tickDeferredChats(Minecraft client) {
+        if (deferredSystemChats.isEmpty()) return;
+        if (client.player == null) {
+            deferredSystemChats.clear();
+            return;
+        }
+        while (!deferredSystemChats.isEmpty()) {
+            sendSystemChat(client, deferredSystemChats.pollFirst());
+        }
+    }
+
+    /** 受信チャットより下に並ぶよう、次のクライアント tick でシステムチャットへ出力する */
+    public static void sendSystemChatNextTick(Component message) {
+        if (message == null) return;
+        deferredSystemChats.addLast(deepCopy(message));
     }
 
     private static void tickScheduledSounds(Minecraft client) {
@@ -144,13 +168,22 @@ public class NotificationUtils {
      * 他にレアドロップを表示中でなければ即座に表示し、表示中なら前の表示を 2 秒で切り上げて順に流す
      */
     public static void queueDropAlert(Minecraft client, Component itemName, int count) {
+        MutableComponent title = Component.literal("DROP!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
         Component subtitle = dropSubtitle(deepCopy(itemName), count);
+        queueCustomDropAlert(client, title, subtitle, true);
+    }
+
+    /**
+     * 任意のメインタイトル・サブタイトルでレアドロップ通知をキューへ積む（Slayer レアドロップ等で使用）。
+     */
+    public static void queueCustomDropAlert(Minecraft client, Component title, Component subtitle, boolean playSound) {
+        DropAlert alert = new DropAlert(deepCopy(title), deepCopy(subtitle), playSound);
         if (!dropTitleActive) {
-            showDropTitle(client, subtitle);
+            showDropAlert(client, alert);
             dropTitleActive = true;
             dropTitleElapsedTicks = 0;
         } else {
-            dropSubtitleQueue.addLast(subtitle);
+            dropAlertQueue.addLast(alert);
         }
     }
 
@@ -162,9 +195,9 @@ public class NotificationUtils {
         }
 
         dropTitleElapsedTicks++;
-        if (!dropSubtitleQueue.isEmpty() && dropTitleElapsedTicks >= DROP_MIN_STAY_WHEN_QUEUED_TICKS) {
-            Component next = dropSubtitleQueue.pollFirst();
-            showDropTitle(client, next);
+        if (!dropAlertQueue.isEmpty() && dropTitleElapsedTicks >= DROP_MIN_STAY_WHEN_QUEUED_TICKS) {
+            DropAlert next = dropAlertQueue.pollFirst();
+            showDropAlert(client, next);
             dropTitleElapsedTicks = 0;
             return;
         }
@@ -174,10 +207,11 @@ public class NotificationUtils {
         }
     }
 
-    private static void showDropTitle(Minecraft client, Component subtitle) {
-        MutableComponent title = Component.literal("DROP!").withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-        showTitle(client, title, subtitle, DROP_FADE_IN_TICKS, DROP_STAY_TICKS, DROP_FADE_OUT_TICKS);
-        playRareDropSound(client, ModConfig.Combat.rareDropSound);
+    private static void showDropAlert(Minecraft client, DropAlert alert) {
+        showTitle(client, alert.title(), alert.subtitle(), DROP_FADE_IN_TICKS, DROP_STAY_TICKS, DROP_FADE_OUT_TICKS);
+        if (alert.playSound()) {
+            playRareDropSound(client, ModConfig.Combat.rareDropSound);
+        }
     }
 
     /**

@@ -60,8 +60,9 @@ public final class ModConfig {
      *   2 → 3: 新規レアドロップ追加に伴い Tracked Drops の3項目を一度だけ初期値(全項目)へ戻した
      *   3 → 4: ドロップから廃止された Golem Pet を trackedGolemDrops から取り除く
      *   4 → 5: Mob Visuals の targets* 配列をモブ個別設定 (mob_visuals.json) へ移行する
+     *   5 → 6: Slayer 設定を Combat 直下から Combat.Slayer サブカテゴリへ移す
      */
-    public static final int CONFIG_VERSION = 5;
+    public static final int CONFIG_VERSION = 6;
 
     /** ResourcefulConfig はキー未割り当てを 0 で表す（MoulConfig の -1 に相当） */
     public static final int KEY_NONE = 0;
@@ -94,6 +95,7 @@ public final class ModConfig {
         LegacyConfigMigration.run();
         CONFIGURATOR.register(ModConfig.class, ModConfig::patch);
         InventoryButtonStore.load();
+        SlayerLootStore.load();
     }
 
     public static void save() {
@@ -112,6 +114,26 @@ public final class ModConfig {
         event.register(2, ModConfig::resetTrackedDrops);
         event.register(3, ModConfig::removeArchivedGolemPets);
         event.register(4, ModConfig::migrateMobVisualTargets);
+        event.register(5, ModConfig::migrateSlayerToSubcategory);
+    }
+
+    /** Combat 直下にあった Slayer 設定を combat.slayer サブカテゴリへ移す */
+    private static JsonObject migrateSlayerToSubcategory(JsonObject json) {
+        if (!(json.get("combat") instanceof JsonObject combat)) return json;
+        JsonObject slayer = combat.get("slayer") instanceof JsonObject existing ? existing : new JsonObject();
+        combat.add("slayer", slayer);
+        for (String id : new String[]{
+                "enableSlayerBossSpawnTitle",
+                "enableSlayerMinibossSpawnTitle",
+                "showSlayerLootTrackerHud",
+                "slayerLootTrackerOnlyInQuest",
+                "enableSlayerDropAlerts",
+                "trackedSlayerDrops"
+        }) {
+            JsonElement value = combat.remove(id);
+            if (value != null) slayer.add(id, value);
+        }
+        return json;
     }
 
     /** 旧 targets* 配列を mob_visuals.json へ自動移行し、不要になったキーを取り除く */
@@ -194,28 +216,12 @@ public final class ModConfig {
         };
     }
 
-    @Category(value = "combat", categories = {Combat.TheEnd.class, Combat.SpidersDen.class, Combat.CrimsonIsle.class})
+    @Category(value = "combat", categories = {Combat.TheEnd.class, Combat.SpidersDen.class, Combat.CrimsonIsle.class, Combat.Slayer.class})
     @ConfigInfo(title = "Combat", description = "Bosses and combat features of each area.")
     public static final class Combat {
 
-        @ConfigEntry(id = "hideDamageSplash", translation = "gankura.config.combat.hideDamageSplash")
-        @Comment(value = "Hides the damage numbers popping off mobs.", translation = "gankura.config.combat.hideDamageSplash.desc")
-        public static boolean hideDamageSplash = false;
-
-        @ConfigEntry(id = "hideFireOverlay", translation = "gankura.config.combat.hideFireOverlay")
-        @Comment(value = "Hides the flames drawn at the bottom of the screen while you are burning.", translation = "gankura.config.combat.hideFireOverlay.desc")
-        public static boolean hideFireOverlay = false;
-
-        @ConfigEntry(id = "hideDeathAnimation", translation = "gankura.config.combat.hideDeathAnimation")
-        @Comment(value = "Removes mobs as soon as they die, without the red fall-over animation or the puff of smoke.", translation = "gankura.config.combat.hideDeathAnimation.desc")
-        public static boolean hideDeathAnimation = false;
-
-        @ConfigEntry(id = "enableCocoonCatchTitle", translation = "gankura.config.combat.enableCocoonCatchTitle")
-        @Comment(value = "Shows a title when you cocoon a mob.", translation = "gankura.config.combat.enableCocoonCatchTitle.desc")
-        public static boolean enableCocoonCatchTitle = true;
-
         @ConfigEntry(id = "rareDropSound", translation = "gankura.config.combat.rareDropSound")
-        @Comment(value = "Sound played for Golem, Dragon, and Crimson Isle rare drop alerts.", translation = "gankura.config.combat.rareDropSound.desc")
+        @Comment(value = "Sound played for Golem, Dragon, Crimson Isle, and Slayer rare drop alerts.", translation = "gankura.config.combat.rareDropSound.desc")
         public static RareDropSound rareDropSound = RareDropSound.LEVEL_UP;
 
         @ConfigButton(title = "gankura.config.combat.testRareDropSound", text = "gankura.config.combat.testRareDropSound.button")
@@ -224,14 +230,6 @@ public final class ModConfig {
             Minecraft client = Minecraft.getInstance();
             client.execute(() -> NotificationUtils.playRareDropSound(client, rareDropSound));
         };
-
-        @ConfigEntry(id = "enableSlayerBossSpawnTitle", translation = "gankura.config.combat.enableSlayerBossSpawnTitle")
-        @Comment(value = "Shows a title when your Slayer Boss spawns.", translation = "gankura.config.combat.enableSlayerBossSpawnTitle.desc")
-        public static boolean enableSlayerBossSpawnTitle = true;
-
-        @ConfigEntry(id = "enableSlayerMinibossSpawnTitle", translation = "gankura.config.combat.enableSlayerMinibossSpawnTitle")
-        @Comment(value = "Shows a title when a Slayer Miniboss spawns.", translation = "gankura.config.combat.enableSlayerMinibossSpawnTitle.desc")
-        public static boolean enableSlayerMinibossSpawnTitle = true;
 
         @ConfigEntry(id = "enableRagnarockCastTitle", translation = "gankura.config.combat.enableRagnarockCastTitle")
         @Comment(value = "Shows a title when the Ragnarock Axe finishes casting, with the Strength it gives.", translation = "gankura.config.combat.enableRagnarockCastTitle.desc")
@@ -248,6 +246,22 @@ public final class ModConfig {
         @ConfigEntry(id = "showRagnarockCountdownHud", translation = "gankura.config.combat.showRagnarockCountdownHud")
         @Comment(value = "Shows the time left until the Ragnarock Axe finishes casting, while it is casting.", translation = "gankura.config.combat.showRagnarockCountdownHud.desc")
         public static boolean showRagnarockCountdownHud = false;
+
+        @ConfigEntry(id = "hideDamageSplash", translation = "gankura.config.combat.hideDamageSplash")
+        @Comment(value = "Hides the damage numbers popping off mobs.", translation = "gankura.config.combat.hideDamageSplash.desc")
+        public static boolean hideDamageSplash = false;
+
+        @ConfigEntry(id = "hideFireOverlay", translation = "gankura.config.combat.hideFireOverlay")
+        @Comment(value = "Hides the flames drawn at the bottom of the screen while you are burning.", translation = "gankura.config.combat.hideFireOverlay.desc")
+        public static boolean hideFireOverlay = false;
+
+        @ConfigEntry(id = "hideDeathAnimation", translation = "gankura.config.combat.hideDeathAnimation")
+        @Comment(value = "Removes mobs as soon as they die, without the red fall-over animation or the puff of smoke.", translation = "gankura.config.combat.hideDeathAnimation.desc")
+        public static boolean hideDeathAnimation = false;
+
+        @ConfigEntry(id = "enableCocoonCatchTitle", translation = "gankura.config.combat.enableCocoonCatchTitle")
+        @Comment(value = "Shows a title when you cocoon a mob.", translation = "gankura.config.combat.enableCocoonCatchTitle.desc")
+        public static boolean enableCocoonCatchTitle = true;
 
         @ConfigEntry(id = "showPoisonIndicator", translation = "gankura.config.combat.showPoisonIndicator")
         @Comment(value = "Shows arrow poison uses left.", translation = "gankura.config.combat.showPoisonIndicator.desc")
@@ -311,7 +325,7 @@ public final class ModConfig {
             public static boolean showGolemDpsTracker = true;
 
             @ConfigEntry(id = "enableDropAlerts", translation = "gankura.config.combat.theEnd.enableDropAlerts")
-            @Comment(value = "Shows rare drop alert.", translation = "gankura.config.combat.theEnd.enableDropAlerts.desc")
+            @Comment(value = "Shows title, sound, and chat notifications for rare drops.", translation = "gankura.config.combat.theEnd.enableDropAlerts.desc")
             public static boolean enableDropAlerts = true;
 
             @ConfigEntry(id = "trackedGolemDrops", translation = "gankura.config.combat.theEnd.trackedGolemDrops")
@@ -380,7 +394,7 @@ public final class ModConfig {
             public static boolean showDragonPerTypeDps = true;
 
             @ConfigEntry(id = "enableDragonDropAlerts", translation = "gankura.config.combat.theEnd.enableDragonDropAlerts")
-            @Comment(value = "Shows rare drop alert.", translation = "gankura.config.combat.theEnd.enableDragonDropAlerts.desc")
+            @Comment(value = "Shows title, sound, and chat notifications for rare drops.", translation = "gankura.config.combat.theEnd.enableDragonDropAlerts.desc")
             public static boolean enableDragonDropAlerts = true;
 
             @ConfigEntry(id = "trackedDragonDrops", translation = "gankura.config.combat.theEnd.trackedDragonDrops")
@@ -456,7 +470,7 @@ public final class ModConfig {
             public static boolean showCrimsonLootTrackerHud = true;
 
             @ConfigEntry(id = "enableCrimsonDropAlerts", translation = "gankura.config.combat.crimsonIsle.enableCrimsonDropAlerts")
-            @Comment(value = "Shows rare drop alert.", translation = "gankura.config.combat.crimsonIsle.enableCrimsonDropAlerts.desc")
+            @Comment(value = "Shows title, sound, and chat notifications for rare drops.", translation = "gankura.config.combat.crimsonIsle.enableCrimsonDropAlerts.desc")
             public static boolean enableCrimsonDropAlerts = true;
 
             @ConfigEntry(id = "trackedCrimsonDrops", translation = "gankura.config.combat.crimsonIsle.trackedCrimsonDrops")
@@ -471,6 +485,36 @@ public final class ModConfig {
             @ConfigEntry(id = "enableMagmaBossSpawnTitle", translation = "gankura.config.combat.crimsonIsle.enableMagmaBossSpawnTitle")
             @Comment(value = "Shows stage status title.", translation = "gankura.config.combat.crimsonIsle.enableMagmaBossSpawnTitle.desc")
             public static boolean enableMagmaBossSpawnTitle = true;
+        }
+
+        @Category(value = "slayer")
+        @ConfigInfo(title = "Slayer", description = "Slayer boss titles, rare drop alerts, and loot tracker.")
+        public static final class Slayer {
+
+            @ConfigEntry(id = "enableSlayerBossSpawnTitle", translation = "gankura.config.combat.slayer.enableSlayerBossSpawnTitle")
+            @Comment(value = "Shows a title when your Slayer Boss spawns.", translation = "gankura.config.combat.slayer.enableSlayerBossSpawnTitle.desc")
+            public static boolean enableSlayerBossSpawnTitle = true;
+
+            @ConfigEntry(id = "enableSlayerMinibossSpawnTitle", translation = "gankura.config.combat.slayer.enableSlayerMinibossSpawnTitle")
+            @Comment(value = "Shows a title when a Slayer Miniboss spawns.", translation = "gankura.config.combat.slayer.enableSlayerMinibossSpawnTitle.desc")
+            public static boolean enableSlayerMinibossSpawnTitle = true;
+
+            @ConfigEntry(id = "showSlayerLootTrackerHud", translation = "gankura.config.combat.slayer.showSlayerLootTrackerHud")
+            @Comment(value = "Shows a Loot Tracker HUD that dynamically records Very Rare, Crazy Rare, and Insane Slayer drops.", translation = "gankura.config.combat.slayer.showSlayerLootTrackerHud.desc")
+            public static boolean showSlayerLootTrackerHud = true;
+
+            @ConfigEntry(id = "slayerLootTrackerOnlyInQuest", translation = "gankura.config.combat.slayer.slayerLootTrackerOnlyInQuest")
+            @Comment(value = "Only shows the Slayer Loot Tracker HUD while a Slayer Quest is shown on the sidebar.", translation = "gankura.config.combat.slayer.slayerLootTrackerOnlyInQuest.desc")
+            public static boolean slayerLootTrackerOnlyInQuest = true;
+
+            @ConfigEntry(id = "enableSlayerDropAlerts", translation = "gankura.config.combat.slayer.enableSlayerDropAlerts")
+            @Comment(value = "Shows title, sound, and chat notifications for Very Rare, Crazy Rare, and Insane Slayer drops.", translation = "gankura.config.combat.slayer.enableSlayerDropAlerts.desc")
+            public static boolean enableSlayerDropAlerts = true;
+
+            @ConfigEntry(id = "trackedSlayerDrops", translation = "gankura.config.combat.slayer.trackedSlayerDrops")
+            @Comment(value = "Choose which Slayer drop rarities trigger notifications. Loot Tracker always records all of them.", translation = "gankura.config.combat.slayer.trackedSlayerDrops.desc")
+            @ConfigOption.Draggable({})
+            public static SlayerRareDropTier[] trackedSlayerDrops = SlayerRareDropTier.defaults().toArray(new SlayerRareDropTier[0]);
         }
     }
 
@@ -1036,13 +1080,9 @@ public final class ModConfig {
     @ConfigInfo(title = "Inventory Buttons", description = "Buttons around inventory menus that run commands.")
     public static final class InventoryButtons {
 
-        @ConfigEntry(id = "enableInventoryButtons", translation = "gankura.config.inventoryButtons.enableInventoryButtons")
-        @Comment(value = "Shows the buttons around inventory menus.", translation = "gankura.config.inventoryButtons.enableInventoryButtons.desc")
-        public static boolean enableInventoryButtons = true;
-
         // ボタンは保存対象外なので @Expose を付けず transient にする
         @ConfigButton(title = "gankura.config.inventoryButtons.openButtonEditor", text = "gankura.config.inventoryButtons.openButtonEditor.button")
-        @Comment(value = "Opens the screen where buttons are placed and edited.")
+        @Comment(value = "Opens the Inventory Buttons screen to edit button slots, presets, and options.")
         public static final Runnable openButtonEditor = () -> {
             Minecraft.getInstance().execute(() -> {
                 Minecraft.getInstance().gui.setScreen(
@@ -1050,17 +1090,21 @@ public final class ModConfig {
             });
         };
 
+        // 以下は専用画面 (InventoryButtonEditorScreen) から編集する。JSON 永続化のためフィールドは残し、設定画面には出さない
+        @ConfigEntry(id = "enableInventoryButtons", translation = "gankura.config.inventoryButtons.enableInventoryButtons")
+        @ConfigOption.Hidden
+        public static boolean enableInventoryButtons = true;
+
         @ConfigEntry(id = "hideInDungeonMenus", translation = "gankura.config.inventoryButtons.hideInDungeonMenus")
-        @Comment(value = "Hides the buttons in dungeon puzzle menus.", translation = "gankura.config.inventoryButtons.hideInDungeonMenus.desc")
+        @ConfigOption.Hidden
         public static boolean hideInDungeonMenus = false;
 
         @ConfigEntry(id = "clickType", translation = "gankura.config.inventoryButtons.clickType")
-        @Comment(value = "When the command runs: on press or on release.", translation = "gankura.config.inventoryButtons.clickType.desc")
+        @ConfigOption.Hidden
         public static ButtonClickType clickType = ButtonClickType.MOUSE_DOWN;
 
         @ConfigEntry(id = "tooltipDelay", translation = "gankura.config.inventoryButtons.tooltipDelay")
-        @Comment(value = "Milliseconds the cursor has to rest on a button before its command is shown.", translation = "gankura.config.inventoryButtons.tooltipDelay.desc")
-        @ConfigOption.Slider
+        @ConfigOption.Hidden
         @ConfigOption.Range(min = 0, max = 1500)
         public static int tooltipDelay = 600;
     }

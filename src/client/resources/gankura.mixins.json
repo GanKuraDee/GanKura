@@ -59,6 +59,7 @@
 		"HuntingBoxPanelMixin",
 		"ArmorStandInteractMixin",
 		"MouseLockMixin",
+		"ResourcefulCategoryDirectOpenMixin",
 		"ResourcefulConfigOptionsMixin",
 		"ResourcefulConfigScreenAccessor",
 		"ResourcefulListWidgetAccessor",
