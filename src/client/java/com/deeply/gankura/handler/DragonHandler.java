@@ -7,6 +7,7 @@ import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.scanner.RareDropScanner;
 import com.deeply.gankura.util.NotificationUtils;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.network.chat.HoverEvent;
@@ -17,8 +18,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.world.entity.Entity;
 
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
 import java.util.regex.Matcher;
 
 public class DragonHandler {
@@ -32,7 +31,7 @@ public class DragonHandler {
     private static final int LQ_DRAGON_EPIC = 449;
 
     public static boolean handleMessage(String msg, Minecraft client) {
-        String cleanMsg = msg.replaceAll("§[0-9a-fk-or]", "");
+        String cleanMsg = ScoreboardUtils.stripColor(msg);
 
         Matcher m1 = ModConstants.EYE_PLACED_CHAT_PATTERN.matcher(cleanMsg);
         if (m1.find()) {
@@ -80,6 +79,8 @@ public class DragonHandler {
             // 撃破メッセージ側の種類名を優先し、取れなければスポーン時の記憶を残す
             String killedType = m4.group(1);
             GameState.Dragon.lastKilledType = (killedType != null && !killedType.isEmpty()) ? killedType : GameState.Dragon.type;
+            // タブリストの "Egg respawning" で playerEyes が 0 に戻る前に、この戦闘で置いた Eye 数を退避する
+            GameState.Dragon.lastFightPlayerEyes = GameState.Dragon.playerEyes;
             GameState.Dragon.eggState = "Respawning"; GameState.Dragon.spawnTargetTime = 0; GameState.Dragon.type = null; GameState.Dragon.eyes = 0;
             if (client.level != null) GameState.Dragon.fightEndTime = GameState.Server.estimatedTicks(client.level.getGameTime());
             GameState.Dragon.lastChatTime = System.currentTimeMillis();
@@ -144,21 +145,21 @@ public class DragonHandler {
                 finalDps = null;
                 finalBestBadge = "";
             }
+            final int finalPlacedEyes = Math.max(GameState.Dragon.playerEyes, GameState.Dragon.lastFightPlayerEyes);
+            GameState.Dragon.lastFightPlayerEyes = 0;
             GameState.Dragon.lastKilledType = null;
             final String finalDurationStr = (durationSeconds > 0) ? String.format("%.1fs", durationSeconds) : null;
 
-            new Timer().schedule(new TimerTask() {
-                @Override public void run() {
-                    // ★修正: myDamage(自分のダメージ)も引数として渡す
-                    int lootQuality = calculateDragonLootQuality(myPosition, myDamage);
-                    printDragonResult(client, finalDragonType, finalDps, finalDpsValue, finalBestBadge, finalDurationStr, finalDurationSec, lootQuality);
-                }
-            }, 500);
+            // Top Damager メッセージが揃うまで約 500ms (10 tick) 待ってからクライアントスレッド上で集計・表示する
+            NotificationUtils.runAfterTicks(10, () -> {
+                int lootQuality = calculateDragonLootQuality(myPosition, myDamage, finalPlacedEyes);
+                printDragonResult(client, finalDragonType, finalDps, finalDpsValue, finalBestBadge, finalDurationStr, finalDurationSec, lootQuality);
+            });
         } catch (Exception ignored) {}
     }
 
     // ★修正: 指定された公式に完全準拠したLoot Qualityの計算ロジック
-    private static int calculateDragonLootQuality(int myPosition, long myDamage) {
+    private static int calculateDragonLootQuality(int myPosition, long myDamage, int placedEyes) {
         int placementQuality = 10; // ダメージ1未満のデフォルト値
 
         if (myDamage >= 1) {
@@ -186,8 +187,6 @@ public class DragonHandler {
         if (firstDamage > 0) {
             damageRatio = (100.0 * myDamage) / firstDamage;
         }
-
-        int placedEyes = GameState.Dragon.playerEyes;
 
         // LootQuality = PlacementQuality + (100 * SummoningEyePlaced) + DamageRatio
         return (int) (placementQuality + (100 * placedEyes) + damageRatio);

@@ -96,16 +96,23 @@ public class CorpseScanner {
         ClientTickEvents.END_CLIENT_TICK.register(CorpseScanner::scan);
     }
 
+    public static void reset() {
+        corpses = List.of();
+        lootedPositions.clear();
+        vanguardAnnounced = false;
+        tickCounter = 0;
+    }
+
     /** 描画側から参照する、目印を出す位置 */
     public static List<Corpse> corpses() {
         return corpses;
     }
 
-    // 目印と知らせのどちらか一方でも使うなら探す。
-    // 目印を切っているだけで Vanguard の知らせまで止まるのは分かりにくい
+    // 目印・Tracer・知らせのいずれかを使うなら探す
     private static boolean isEnabled() {
         if (!GameState.Server.isMineshaft()) return false;
         return ModConfig.Mining.showCorpseWaypoints
+                || ModConfig.Mining.showCorpseTracer
                 || ModConfig.Mining.showVanguardTitle;
     }
 

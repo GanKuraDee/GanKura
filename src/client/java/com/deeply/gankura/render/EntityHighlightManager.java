@@ -37,6 +37,7 @@ import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -403,6 +404,8 @@ public class EntityHighlightManager {
     private static final Set<Entity> invisibugEntities = new HashSet<>();
     // CRIT パーティクルの座標。ネットワークスレッドから積まれるため並行キューを使う
     private static final Queue<double[]> pendingCritParticles = new ConcurrentLinkedQueue<>();
+    // ワールド切替を検知し、旧 ClientLevel の Entity への強参照を残さないために保持する
+    private static Level lastScannedLevel = null;
 
     // パーティクルパケット(ネットワークスレッド)から呼ばれる。座標を控えるだけに留める
     public static void onCritParticle(double x, double y, double z) {
@@ -943,6 +946,20 @@ public class EntityHighlightManager {
         killedConfirmedAt.clear();
     }
 
+    private static void clearWorldEntityState() {
+        highlightedEntities.clear();
+        arachneEntities.clear();
+        announcedSeaCreatures.clear();
+        canyonBeeNames.clear();
+        endZealotNames.clear();
+        deadNameTagEntities.clear();
+        nameTagLastBody.clear();
+        invisibugEntities.clear();
+        pendingCritParticles.clear();
+        // ワールド遷移をまたいで古い計測・ラッチを持ち越さない
+        resetCrimsonBossTracking();
+    }
+
     // Crimson Isle 各ボスのスポーン地点(ワールドテキストの基準座標)
     public static BlockPos spawnPosOf(String bossName) {
         return switch (bossName) {
@@ -1072,16 +1089,16 @@ public class EntityHighlightManager {
         ashfangTracerTarget = null;
 
         if (client.level == null || client.player == null) {
-            highlightedEntities.clear();
-            canyonBeeNames.clear();
-            endZealotNames.clear();
-            deadNameTagEntities.clear();
-            nameTagLastBody.clear();
-            invisibugEntities.clear();
-            pendingCritParticles.clear();
-            // ワールド遷移をまたいで古い計測・ラッチを持ち越さない
-            resetCrimsonBossTracking();
+            clearWorldEntityState();
+            lastScannedLevel = null;
             return;
+        }
+
+        // Hypixel のロビー移動では client.level == null の tick を挟まず別インスタンスへ切り替わることがある。
+        // 旧ワールドの Entity は isRemoved() == false のまま残るため、ワールドが変わった瞬間にすべて破棄する
+        if (client.level != lastScannedLevel) {
+            clearWorldEntityState();
+            lastScannedLevel = client.level;
         }
 
         // Golden Fish: Mob Visuals とは別の機能なので、ここもハイライトだけにする。

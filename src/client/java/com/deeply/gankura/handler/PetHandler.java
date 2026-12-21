@@ -2,13 +2,11 @@ package com.deeply.gankura.handler;
 
 import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
-import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
 
@@ -56,8 +54,8 @@ public class PetHandler {
         if (!GameState.Server.isSkyblock()) return;
 
         // 1. Componentオブジェクトから色情報(§)を保持した文字列を復元
-        String formatted = toLegacyString(message);
-        String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
+        String formatted = ScoreboardUtils.toLegacyString(message);
+        String unformatted = ScoreboardUtils.stripColor(formatted);
 
         // 2. しまった時の判定
         if (ModConstants.containsIgnoreCase(unformatted, "You despawned your") || ModConstants.containsIgnoreCase(unformatted, "No pet selected")) {
@@ -192,8 +190,8 @@ public class PetHandler {
     }
 
     private static boolean tryExtractPetNameAndLevelLine(Component line) {
-        String formatted = toLegacyString(line);
-        String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
+        String formatted = ScoreboardUtils.toLegacyString(line);
+        String unformatted = ScoreboardUtils.stripColor(formatted);
 
         if (!ModConstants.containsIgnoreCase(unformatted, "[Lvl ")) return false;
         if (unformatted.indexOf("] ") == -1) return false;
@@ -204,8 +202,8 @@ public class PetHandler {
 
     // "Pet: [Lvl X] {ペット名}" 行から "Pet: " より後ろの部分だけを色付きのまま抽出する
     private static boolean tryExtractPetLineFromTooltip(Component line) {
-        String formatted = toLegacyString(line);
-        String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
+        String formatted = ScoreboardUtils.toLegacyString(line);
+        String unformatted = ScoreboardUtils.stripColor(formatted);
 
         int petIdx = unformatted.indexOf("Pet:");
         if (petIdx == -1) return false;
@@ -238,7 +236,7 @@ public class PetHandler {
     }
 
     private static String normalizePetName(String formatted) {
-        String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
+        String unformatted = ScoreboardUtils.stripColor(formatted);
         int bracket = unformatted.indexOf("[Lvl ");
 
         if (bracket <= 0) {
@@ -249,59 +247,43 @@ public class PetHandler {
         return extractPerfectColor(formatted, unformatted.substring(bracket).trim());
     }
 
-    // 元々の完璧な色抽出ロジック
+    // 元々の完璧な色抽出ロジック（色コードと装飾コードを区別して先頭色を正確に引き継ぐ）
     private static String extractPerfectColor(String formatted, String targetUnformatted) {
-        String unformatted = formatted.replaceAll("§[0-9a-fk-or]", "");
+        String unformatted = ScoreboardUtils.stripColor(formatted);
         int targetIdx = unformatted.indexOf(targetUnformatted);
         if (targetIdx == -1) return "§7" + targetUnformatted;
 
         StringBuilder result = new StringBuilder();
-        String currentColor = "§7", startingColor = "§7";
+        String currentColor = "§7";
+        StringBuilder currentFormats = new StringBuilder();
+        String startingPrefix = "§7";
         int unformattedCount = 0;
 
         for (int i = 0; i < formatted.length(); i++) {
             if (formatted.charAt(i) == '§' && i + 1 < formatted.length()) {
                 char code = formatted.charAt(i + 1);
-                currentColor = "§" + code;
+                char lower = Character.toLowerCase(code);
+                if ((lower >= '0' && lower <= '9') || (lower >= 'a' && lower <= 'f')) {
+                    currentColor = "§" + lower;
+                    currentFormats.setLength(0);
+                } else if (lower == 'r') {
+                    currentColor = "§7";
+                    currentFormats.setLength(0);
+                } else if (lower >= 'k' && lower <= 'o') {
+                    currentFormats.append('§').append(lower);
+                }
                 if (unformattedCount > targetIdx && unformattedCount < targetIdx + targetUnformatted.length()) {
-                    result.append("§").append(code);
+                    result.append('§').append(code);
                 }
                 i++;
             } else {
-                if (unformattedCount == targetIdx) startingColor = currentColor;
+                if (unformattedCount == targetIdx) startingPrefix = currentColor + currentFormats;
                 if (unformattedCount >= targetIdx && unformattedCount < targetIdx + targetUnformatted.length()) {
                     result.append(formatted.charAt(i));
                 }
                 unformattedCount++;
             }
         }
-        return startingColor + result.toString();
-    }
-
-    // ★復活: MinecraftのComponentオブジェクトからレガシーなカラーコード(§)を再構築するヘルパーメソッド
-    private static String toLegacyString(Component text) {
-        StringBuilder sb = new StringBuilder();
-        text.visit((style, part) -> {
-            TextColor color = style.getColor();
-            if (color != null) {
-                Integer rgb = color.getValue();
-                for (ChatFormatting f : ChatFormatting.values()) {
-                    TextColor legacy = TextColor.fromLegacyFormat(f);
-                    if (legacy != null && legacy.getValue() == rgb) {
-                        sb.append(f);
-                        break;
-                    }
-                }
-            }
-            if (style.isObfuscated()) sb.append("§k");
-            if (style.isBold()) sb.append("§l");
-            if (style.isStrikethrough()) sb.append("§m");
-            if (style.isUnderlined()) sb.append("§n");
-            if (style.isItalic()) sb.append("§o");
-
-            sb.append(part);
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
-        return sb.toString();
+        return startingPrefix + result;
     }
 }

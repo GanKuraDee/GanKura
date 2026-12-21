@@ -139,7 +139,12 @@ public class HudConfig {
     }
 
     private static float parseFloat(String s, float def) {
-        try { return Float.parseFloat(s); } catch (NumberFormatException | NullPointerException e) { return def; }
+        try {
+            float value = Float.parseFloat(s);
+            return Float.isFinite(value) && value > 0f ? value : def;
+        } catch (NumberFormatException | NullPointerException e) {
+            return def;
+        }
     }
 
     public static void resetToDefault() {

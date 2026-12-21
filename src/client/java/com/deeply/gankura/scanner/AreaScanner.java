@@ -2,6 +2,7 @@ package com.deeply.gankura.scanner;
 
 import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.scores.PlayerTeam;
@@ -19,8 +20,8 @@ public class AreaScanner {
 
         boolean found = false;
         for (PlayerTeam team : client.level.getScoreboard().getPlayerTeams()) {
-            String line = (team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString())
-                    .replaceAll("§[0-9a-fk-or]", "");
+            String line = ScoreboardUtils.stripColor(
+                    team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString());
             if (ModConstants.containsIgnoreCase(line, ModConstants.AREA_ARACHNES_SANCTUARY)) {
                 found = true;
                 break;

@@ -64,6 +64,11 @@ public class CorpseProfitHandler {
             "TUNGSTEN", "TUNGSTEN_KEY",
             "VANGUARD", "SKELETON_KEY");
 
+    private static final Map<String, String> KEY_LABELS = Map.of(
+            "UMBER", "Umber Key",
+            "TUNGSTEN", "Tungsten Key",
+            "VANGUARD", "Skeleton Key");
+
     // 種類ごとの色。ワールド上の目印(CorpseScanner)と同じ割り当てにしてある
     private static final Map<String, String> KIND_COLORS = Map.of(
             "LAPIS", "§9",
@@ -186,7 +191,8 @@ public class CorpseProfitHandler {
         breakdown.add("§8" + "-".repeat(BREAKDOWN_RULE_LENGTH));
         breakdown.add("§7Drops: §6" + CoinText.format(value, true));
         if (keyCost > 0) {
-            breakdown.add("§7" + label + " Key: §c-" + CoinText.format(keyCost, true));
+            String keyLabel = KEY_LABELS.getOrDefault(kind, label + " Key");
+            breakdown.add("§7" + keyLabel + ": §c-" + CoinText.format(keyCost, true));
         }
         breakdown.add("§7Profit: " + coins(profit));
 
@@ -197,7 +203,8 @@ public class CorpseProfitHandler {
                 .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(hover)));
 
         reset();
-        client.execute(() -> NotificationUtils.sendSystemChat(client, line));
+        // ALLOW_GAME 中に同期送信すると締めの区切り線より上に並んでしまうため、次 tick へ回す
+        NotificationUtils.sendSystemChatNextTick(line);
     }
 
     // 内訳の1行。"Flawed Onyx Gemstone x20  1.2M" の形にする
@@ -250,7 +257,7 @@ public class CorpseProfitHandler {
         return rawKind.charAt(0) + rawKind.substring(1).toLowerCase(Locale.US);
     }
 
-    private static void reset() {
+    public static void reset() {
         kind = null;
         collecting = false;
         rewards.clear();

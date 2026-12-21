@@ -17,8 +17,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.Timer;
-import java.util.TimerTask;
 import java.util.regex.Matcher;
 
 public class GolemHandler {
@@ -103,12 +101,11 @@ public class GolemHandler {
             }
 
             String finalDps = formattedDps; double finalDpsValue = dpsValue; String finalDuration = durationStr; double finalDurationSec = durationSeconds; boolean finalNewBest = newBest;
-            new Timer().schedule(new TimerTask() {
-                @Override public void run() {
-                    int lootQuality = calculateLootQuality(myDamage, myPosition);
-                    printResult(client, finalDps, finalDpsValue, finalNewBest, finalDuration, finalDurationSec, lootQuality);
-                }
-            }, 500);
+            // Top Damager / Zealot キル数のチャットが揃うまで約 500ms (10 tick) 待ってから集計・表示する
+            NotificationUtils.runAfterTicks(10, () -> {
+                int lootQuality = calculateLootQuality(myDamage, myPosition);
+                printResult(client, finalDps, finalDpsValue, finalNewBest, finalDuration, finalDurationSec, lootQuality);
+            });
         } catch (Exception e) {}
     }
 
@@ -183,6 +180,7 @@ public class GolemHandler {
     }
 
     public static void processTabList(List<String> lines, Minecraft client) {
+        if (!GameState.Server.isTheEnd()) return;
         for (String line : lines) {
             Matcher matcher = ModConstants.PROTECTOR_PATTERN.matcher(line);
             if (matcher.find()) {
@@ -229,11 +227,8 @@ public class GolemHandler {
             if (ModConstants.STAGE_AWAKENING.equals(oldStage) && GameState.Golem.stage4StartTime > 0) {
                 long seconds = (System.currentTimeMillis() - GameState.Golem.stage4StartTime) / 1000;
                 if (ModConfig.Combat.TheEnd.showStage4Duration) {
-                    new Timer().schedule(new TimerTask() {
-                        @Override public void run() {
-                            client.execute(() -> NotificationUtils.sendSystemChat(client, Component.literal(String.format("§aGolem Stage 4 Duration: %dm %ds", seconds / 60, seconds % 60))));
-                        }
-                    }, 100);
+                    NotificationUtils.runAfterTicks(2, () ->
+                            NotificationUtils.sendSystemChat(client, Component.literal(String.format("§aGolem Stage 4 Duration: %dm %ds", seconds / 60, seconds % 60))));
                 }
             }
             GameState.Golem.stage4StartTime = 0;

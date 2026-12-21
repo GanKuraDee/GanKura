@@ -2,6 +2,7 @@ package com.deeply.gankura.scanner;
 
 import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConstants;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
@@ -28,20 +29,12 @@ public class ArrowPoisonScanner {
         int toxicTotal = 0;
         int twilightTotal = 0;
 
-        // マイクラのインベントリスロット番号（ホットバー最優先、その後左上から）
-        int[] slotOrder = {
-                0, 1, 2, 3, 4, 5, 6, 7, 8,          // ホットバー (最優先)
-                9, 10, 11, 12, 13, 14, 15, 16, 17,  // 1段目
-                18, 19, 20, 21, 22, 23, 24, 25, 26, // 2段目
-                27, 28, 29, 30, 31, 32, 33, 34, 35  // 3段目
-        };
-
-        // 全てのスロットをカウントしつつ、最初に見つけた種類も記憶する
-        for (int i : slotOrder) {
+        // 全てのスロットをホットバー優先(0〜8)の順にカウントしつつ、最初に見つけた種類も記憶する
+        for (int i = 0; i < 36; i++) {
             ItemStack stack = client.player.getInventory().getItem(i);
             if (!stack.isEmpty()) {
                 // Yarn: getName() -> Mojang: getHoverName()
-                String name = stack.getHoverName().getString().replaceAll("§[0-9a-fk-or]", "");
+                String name = ScoreboardUtils.stripColor(stack.getHoverName().getString());
 
                 if (ModConstants.containsIgnoreCase(name, "Toxic Arrow Poison")) {
                     if ("NONE".equals(firstFound)) firstFound = "TOXIC";

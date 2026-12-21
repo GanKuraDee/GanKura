@@ -34,11 +34,15 @@ public final class ItemRecipes {
     public record Recipe(Map<String, Integer> ingredients, int count) {
     }
 
+    // 失敗した品への再問い合わせ間隔。オフライン時にツールチップから毎フレーム連打されるのを防ぐ
+    private static final long RETRY_COOLDOWN_MS = 60_000;
+
     // 作り方が無いことも答えのうちなので、それ用の目印を控えておく
     private static final Recipe NONE = new Recipe(Map.of(), 0);
 
     private static final Map<String, Recipe> recipes = new ConcurrentHashMap<>();
     private static final Set<String> asked = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Long> retryAfter = new ConcurrentHashMap<>();
 
     private ItemRecipes() {
     }
@@ -53,6 +57,9 @@ public final class ItemRecipes {
         Recipe recipe = recipes.get(itemId);
         if (recipe != null) return recipe == NONE ? null : recipe;
 
+        Long retry = retryAfter.get(itemId);
+        if (retry != null && System.currentTimeMillis() < retry) return null;
+
         if (asked.add(itemId)) JsonFetch.run(() -> fetch(itemId));
         return null;
     }
@@ -62,13 +69,17 @@ public final class ItemRecipes {
             if (reader == null) {
                 // 一覧に載っていない品。聞き直しても無駄なので、無いものとして覚える
                 recipes.put(itemId, NONE);
+                retryAfter.remove(itemId);
                 return;
             }
 
-            Recipe recipe = parse(JsonParser.parseReader(reader).getAsJsonObject());
+            JsonElement parsed = JsonParser.parseReader(reader);
+            Recipe recipe = parsed.isJsonObject() ? parse(parsed.getAsJsonObject()) : null;
             recipes.put(itemId, recipe == null ? NONE : recipe);
+            retryAfter.remove(itemId);
         } catch (Exception e) {
-            // 通信に失敗しただけかもしれないので、覚えずにもう一度聞けるようにする
+            // 通信に失敗しただけかもしれないので、しばらく時間を置いてから再試行できるようにする
+            retryAfter.put(itemId, System.currentTimeMillis() + RETRY_COOLDOWN_MS);
             asked.remove(itemId);
             LOGGER.warn("Could not read the recipe of {}: {}", itemId, e.toString());
         }
@@ -76,16 +87,22 @@ public final class ItemRecipes {
 
     private static Recipe parse(JsonObject root) {
         // 昔からの置き方。作業台の枠がそのまま並んでいる
-        if (root.has("recipe")) return fromGrid(root.getAsJsonObject("recipe"), 1);
+        if (root.has("recipe") && root.get("recipe").isJsonObject()) {
+            return fromGrid(root.getAsJsonObject("recipe"), 1);
+        }
 
-        if (!root.has("recipes")) return null;
+        if (!root.has("recipes") || !root.get("recipes").isJsonArray()) return null;
 
         for (JsonElement element : root.getAsJsonArray("recipes")) {
+            if (!element.isJsonObject()) continue;
             JsonObject entry = element.getAsJsonObject();
-            int count = entry.has("count") ? entry.get("count").getAsInt() : 1;
+            int count = entry.has("count") && entry.get("count").isJsonPrimitive()
+                    && entry.get("count").getAsJsonPrimitive().isNumber()
+                    ? entry.get("count").getAsInt()
+                    : 1;
 
             // Forge などは材料が一列に並んでいる
-            Recipe recipe = entry.has("inputs")
+            Recipe recipe = entry.has("inputs") && entry.get("inputs").isJsonArray()
                     ? fromInputs(entry, count)
                     : fromGrid(entry, count);
             if (recipe != null) return recipe;

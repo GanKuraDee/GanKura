@@ -227,8 +227,7 @@ public class HotspotAreaHandler {
             if (stand.getX() != center.getX() || stand.getZ() != center.getZ()) continue;
             if (stand.getY() >= center.getY() || center.getY() - stand.getY() > 1.0) continue;
 
-            String text = ScoreboardUtils.stripColor(
-                    ScoreboardUtils.toLegacyString(stand.getCustomName())).trim();
+            String text = ScoreboardUtils.stripColor(stand.getCustomName().getString()).trim();
             return HotspotPerk.of(text);
         }
         return HotspotPerk.UNKNOWN;
@@ -412,6 +411,6 @@ public class HotspotAreaHandler {
     }
 
     private static long key(double x, double z) {
-        return ((long) Math.floor(x) << 32) ^ (int) Math.floor(z);
+        return ((long) (int) Math.floor(x) << 32) | ((int) Math.floor(z) & 0xFFFFFFFFL);
     }
 }

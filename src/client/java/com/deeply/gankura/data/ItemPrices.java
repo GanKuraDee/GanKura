@@ -2,6 +2,7 @@ package com.deeply.gankura.data;
 
 import com.deeply.gankura.util.JsonFetch;
 import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -10,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Bazaar と Auction House の値段を控えておく。
@@ -49,8 +51,15 @@ public final class ItemPrices {
     // 落ちている間ログを埋めないよう、直前の結果を覚えておく
     private static volatile boolean lastFailed = false;
     private static final AtomicBoolean fetching = new AtomicBoolean();
+    // 価格が更新されるたびに進める。パネル側のキャッシュ再計算の合図に使う
+    private static final AtomicInteger revision = new AtomicInteger();
 
     private ItemPrices() {
+    }
+
+    /** 価格表の更新番号。非同期取得が完了するたびに増える */
+    public static int revision() {
+        return revision.get();
     }
 
     /** その品の Bazaar の値段。無ければ null */
@@ -86,9 +95,11 @@ public final class ItemPrices {
     // 片方が取れなくても、もう片方は出せるようにする
     private static void fetch() {
         boolean failed = false;
+        boolean updated = false;
 
         try {
             bazaar = readBazaar();
+            updated = true;
         } catch (Exception e) {
             failed = true;
             if (!lastFailed) LOGGER.warn("Could not read the Bazaar prices: {}", e.toString());
@@ -96,11 +107,13 @@ public final class ItemPrices {
 
         try {
             lowestBin = readLowestBin();
+            updated = true;
         } catch (Exception e) {
             failed = true;
             if (!lastFailed) LOGGER.warn("Could not read the lowest BIN prices: {}", e.toString());
         }
 
+        if (updated) revision.incrementAndGet();
         lastFailed = failed;
     }
 
@@ -206,7 +219,12 @@ public final class ItemPrices {
 
                 reader.beginObject();
                 while (reader.hasNext()) {
-                    prices.put(reader.nextName(), reader.nextDouble());
+                    String key = reader.nextName();
+                    if (reader.peek() == JsonToken.NUMBER) {
+                        prices.put(key, reader.nextDouble());
+                    } else {
+                        reader.skipValue();
+                    }
                 }
                 reader.endObject();
 

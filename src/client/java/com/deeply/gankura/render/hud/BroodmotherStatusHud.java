@@ -27,12 +27,12 @@ public class BroodmotherStatusHud extends HudElement {
         }
 
         if (isPreview) {
-            displayStats = "Stage: §e4 §e(25s)";
+            displayStats = "Stage: §c4 §c(25s)";
         } else {
             String stage = GameState.Broodmother.stage;
 
             if ("Alive!".equals(stage)) {
-                displayStats = "§cStage: 5 (Spawned)";
+                displayStats = "§4Stage: 5 (Spawned)";
             } else if ("Scanning...".equals(stage)) {
                 displayStats = "Stage: §8Scanning...";
             } else {
@@ -41,7 +41,7 @@ public class BroodmotherStatusHud extends HudElement {
                     case "Dormant" -> "§71";
                     case "Soon" -> "§72";
                     case "Awakening" -> "§73";
-                    case "Imminent" -> "§e4";
+                    case "Imminent" -> "§c4";
                     default -> "§f?";
                 };
                 displayStats = "Stage: " + num;
@@ -65,8 +65,8 @@ public class BroodmotherStatusHud extends HudElement {
         Minecraft client = Minecraft.getInstance();
         if (target > 0 && client.level != null) {
             long ticksLeft = target - GameState.Server.estimatedTicks(client.level.getGameTime());
-            if (ticksLeft > 0) return String.format("§e(%ds)", (ticksLeft + 19) / 20);
+            if (ticksLeft > 0) return String.format("§c(%ds)", (ticksLeft + 19) / 20);
         }
-        return "§e(Soon)";
+        return "§c(Soon)";
     }
 }

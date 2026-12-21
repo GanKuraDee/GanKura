@@ -91,7 +91,18 @@ public class NotificationUtils {
         }
     }
 
+    private static final class ScheduledTask {
+        int ticksLeft;
+        final Runnable task;
+
+        ScheduledTask(int ticksLeft, Runnable task) {
+            this.ticksLeft = ticksLeft;
+            this.task = task;
+        }
+    }
+
     private static final List<ScheduledSound> scheduledSounds = new ArrayList<>();
+    private static final List<ScheduledTask> scheduledTasks = new ArrayList<>();
     // ALLOW_GAME 中に同期送信すると元メッセージより上に並んでしまうため、次 tick に回すチャット通知キュー
     private static final Deque<Component> deferredSystemChats = new ArrayDeque<>();
 
@@ -104,13 +115,38 @@ public class NotificationUtils {
         dropTitleActive = false;
         dropTitleElapsedTicks = 0;
         scheduledSounds.clear();
+        scheduledTasks.clear();
         deferredSystemChats.clear();
     }
 
     private static void tick(Minecraft client) {
         tickScheduledSounds(client);
+        tickScheduledTasks(client);
         tickDeferredChats(client);
         tickDropAlerts(client);
+    }
+
+    /** 指定 tick 後にクライアントスレッド上で実行する（ワールド切替・ログアウト時に自動キャンセル） */
+    public static void runAfterTicks(int delayTicks, Runnable task) {
+        if (task == null) return;
+        scheduledTasks.add(new ScheduledTask(Math.max(1, delayTicks), task));
+    }
+
+    private static void tickScheduledTasks(Minecraft client) {
+        if (scheduledTasks.isEmpty()) return;
+        if (client.player == null) {
+            scheduledTasks.clear();
+            return;
+        }
+        Iterator<ScheduledTask> it = scheduledTasks.iterator();
+        while (it.hasNext()) {
+            ScheduledTask entry = it.next();
+            entry.ticksLeft--;
+            if (entry.ticksLeft <= 0) {
+                it.remove();
+                entry.task.run();
+            }
+        }
     }
 
     private static void tickDeferredChats(Minecraft client) {
@@ -132,6 +168,10 @@ public class NotificationUtils {
 
     private static void tickScheduledSounds(Minecraft client) {
         if (scheduledSounds.isEmpty()) return;
+        if (client.player == null) {
+            scheduledSounds.clear();
+            return;
+        }
         Iterator<ScheduledSound> it = scheduledSounds.iterator();
         while (it.hasNext()) {
             ScheduledSound entry = it.next();

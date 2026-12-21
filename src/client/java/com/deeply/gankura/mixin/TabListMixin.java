@@ -60,28 +60,22 @@ public class TabListMixin {
     @Unique
     private PlayerInfo gankura$currentEntry;
 
-    // -------------------------------------------------- 自前で描く場合
+    // -------------------------------------------------- 自前で描く場合・上下の宣伝文
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void gankura$renderTabList(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
-                                       Objective objective, CallbackInfo ci) {
+    private void gankura$renderTabListOrHideAds(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
+                                                Objective objective, CallbackInfo ci) {
         // 点数や体力を出す一覧は作りが変わるので、そのときはバニラに任せる
-        if (!ModConfig.Interface.enableTabListTweaks) return;
-        if (!GameState.Server.isSkyblock() || objective != null) return;
+        if (ModConfig.Interface.enableTabListTweaks && GameState.Server.isSkyblock() && objective == null) {
+            PlayerTabOverlay overlay = (PlayerTabOverlay) (Object) this;
+            List<PlayerInfo> entries = TabListCleaner.clean(getPlayerInfos(), overlay);
 
-        PlayerTabOverlay overlay = (PlayerTabOverlay) (Object) this;
-        List<PlayerInfo> entries = TabListCleaner.clean(getPlayerInfos(), overlay);
-
-        if (TabListRenderer.render(graphics, width, overlay, entries, header, footer, this::extractPingIcon)) {
-            ci.cancel();
+            if (TabListRenderer.render(graphics, width, overlay, entries, header, footer, this::extractPingIcon)) {
+                ci.cancel();
+                return;
+            }
         }
-    }
 
-    // -------------------------------------------------- 上下の宣伝文
-
-    @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void gankura$hideAds(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
-                                 Objective objective, CallbackInfo ci) {
         if (!gankura$enabled(ModConfig.Interface.hideTabListAds)) return;
 
         gankura$savedHeader = header;
@@ -99,6 +93,7 @@ public class TabListMixin {
 
         gankura$savedHeader = null;
         gankura$savedFooter = null;
+        gankura$currentEntry = null;
     }
 
     // -------------------------------------------------- 空きばかりの列
