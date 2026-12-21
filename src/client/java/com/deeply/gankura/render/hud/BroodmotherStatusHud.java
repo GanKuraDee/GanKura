@@ -67,6 +67,6 @@ public class BroodmotherStatusHud extends HudElement {
             long ticksLeft = target - GameState.Server.estimatedTicks(client.level.getGameTime());
             if (ticksLeft > 0) return String.format("§c(%ds)", (ticksLeft + 19) / 20);
         }
-        return "§c(Soon)";
+        return "§e(Soon)";
     }
 }
