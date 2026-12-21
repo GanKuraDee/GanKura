@@ -60,28 +60,23 @@ public class TabListMixin {
     @Unique
     private PlayerInfo gankura$currentEntry;
 
-    // -------------------------------------------------- 自前で描く場合
+    // -------------------------------------------------- 自前で描く場合・上下の宣伝文
+    // 26.4: PlayerTabOverlay の本体描画は extractContents(GuiGraphicsExtractor, int, Scoreboard, Objective) へ移動
 
-    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void gankura$renderTabList(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
-                                       Objective objective, CallbackInfo ci) {
+    @Inject(method = "extractContents", at = @At("HEAD"), cancellable = true)
+    private void gankura$renderTabListOrHideAds(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
+                                                Objective objective, CallbackInfo ci) {
         // 点数や体力を出す一覧は作りが変わるので、そのときはバニラに任せる
-        if (!ModConfig.Interface.enableTabListTweaks) return;
-        if (!GameState.Server.isSkyblock() || objective != null) return;
+        if (ModConfig.Interface.enableTabListTweaks && GameState.Server.isSkyblock() && objective == null) {
+            PlayerTabOverlay overlay = (PlayerTabOverlay) (Object) this;
+            List<PlayerInfo> entries = TabListCleaner.clean(getPlayerInfos(), overlay);
 
-        PlayerTabOverlay overlay = (PlayerTabOverlay) (Object) this;
-        List<PlayerInfo> entries = TabListCleaner.clean(getPlayerInfos(), overlay);
-
-        if (TabListRenderer.render(graphics, width, overlay, entries, header, footer, this::extractPingIcon)) {
-            ci.cancel();
+            if (TabListRenderer.render(graphics, width, overlay, entries, header, footer, this::extractPingIcon)) {
+                ci.cancel();
+                return;
+            }
         }
-    }
 
-    // -------------------------------------------------- 上下の宣伝文
-
-    @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void gankura$hideAds(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
-                                 Objective objective, CallbackInfo ci) {
         if (!gankura$enabled(ModConfig.Interface.hideTabListAds)) return;
 
         gankura$savedHeader = header;
@@ -91,7 +86,7 @@ public class TabListMixin {
         footer = null;
     }
 
-    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    @Inject(method = "extractContents", at = @At("RETURN"))
     private void gankura$restoreAds(GuiGraphicsExtractor graphics, int width, Scoreboard scoreboard,
                                     Objective objective, CallbackInfo ci) {
         if (gankura$savedHeader != null) header = gankura$savedHeader;
@@ -99,6 +94,7 @@ public class TabListMixin {
 
         gankura$savedHeader = null;
         gankura$savedFooter = null;
+        gankura$currentEntry = null;
     }
 
     // -------------------------------------------------- 空きばかりの列
@@ -109,7 +105,7 @@ public class TabListMixin {
      * 数が変わるとバニラの列の組み方も変わるので、
      * 減らし方は {@link TabListCleaner} 側で 20 行単位に揃えている
      */
-    @Redirect(method = "extractRenderState",
+    @Redirect(method = "extractContents",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/components/PlayerTabOverlay;getPlayerInfos()Ljava/util/List;"))
     private List<PlayerInfo> gankura$cleanEntries(PlayerTabOverlay overlay) {
@@ -132,7 +128,7 @@ public class TabListMixin {
      * 顔を描くのは静的なメソッドで、どの行のものかが引数から分からない。
      * 直前に必ず呼ばれるここで拾っておく
      */
-    @Redirect(method = "extractRenderState",
+    @Redirect(method = "extractContents",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/multiplayer/PlayerInfo;getSkin()Lnet/minecraft/world/entity/player/PlayerSkin;"))
     private PlayerSkin gankura$rememberEntry(PlayerInfo entry) {
@@ -140,7 +136,7 @@ public class TabListMixin {
         return entry.getSkin();
     }
 
-    @Redirect(method = "extractRenderState",
+    @Redirect(method = "extractContents",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/gui/components/PlayerFaceExtractor;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;IIIZZI)V"))
     private void gankura$hideExtraHead(GuiGraphicsExtractor graphics, Identifier texture, int x, int y,

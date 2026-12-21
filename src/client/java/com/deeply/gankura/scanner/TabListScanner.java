@@ -7,16 +7,14 @@ import com.deeply.gankura.handler.GolemHandler;
 import com.deeply.gankura.handler.PestSpawnHandler;
 import com.deeply.gankura.handler.PetHandler;
 import com.deeply.gankura.handler.VisitorHandler;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.PlayerTeam;
-import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
-import net.minecraft.ChatFormatting;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,6 +27,11 @@ public class TabListScanner {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> scanTabList(client));
+    }
+
+    public static void reset() {
+        previousUnformattedLines = null;
+        previousFormattedLines = null;
     }
 
     private static void scanTabList(Minecraft client) {
@@ -55,9 +58,9 @@ public class TabListScanner {
             PlayerTeam team = scoreboard.getPlayersTeam(profileName);
             Component decoratedText = team != null ? PlayerTeam.formatNameForTeam(team, nameText) : nameText;
 
-            String legacyStr = toLegacyString(decoratedText);
+            String legacyStr = ScoreboardUtils.toLegacyString(decoratedText);
             formattedLines.add(legacyStr);
-            unformattedLines.add(legacyStr.replaceAll("(?i)§[0-9A-FK-OR]", "").trim());
+            unformattedLines.add(ScoreboardUtils.stripColor(legacyStr).trim());
         }
 
         if (previousUnformattedLines != null && previousFormattedLines != null &&
@@ -65,8 +68,8 @@ public class TabListScanner {
             return;
         }
 
-        previousUnformattedLines = new ArrayList<>(unformattedLines);
-        previousFormattedLines = new ArrayList<>(formattedLines);
+        previousUnformattedLines = unformattedLines;
+        previousFormattedLines = formattedLines;
 
         // エリア/サーバーIDは他のハンドラーの判定条件になるため、必ず先に更新する
         LocationScanner.processTabList(unformattedLines);
@@ -79,36 +82,5 @@ public class TabListScanner {
         PetHandler.processTabList(formattedLines, unformattedLines, client);
         VisitorHandler.processTabList(formattedLines, unformattedLines, client);
         PestSpawnHandler.processTabList(formattedLines, unformattedLines, client);
-    }
-
-    private static String toLegacyString(Component text) {
-        StringBuilder sb = new StringBuilder();
-        text.visit((style, part) -> {
-            TextColor color = style.getColor();
-            if (color != null) {
-                // ここを color.value() に修正 (カッコを追加)
-                // もし解決できない場合は color.getRgb() を試してください
-                int rgb = color.getValue();
-
-                for (ChatFormatting f : ChatFormatting.values()) {
-                    // 26.2: ChatFormatting.isColor()/getColor()/getChar() 廃止。TextColor.fromLegacyFormat() 経由で取得
-                    TextColor legacy = TextColor.fromLegacyFormat(f);
-                    if (legacy != null && legacy.getValue() == rgb) {
-                        sb.append(f);
-                        break;
-                    }
-                }
-            }
-
-            if (style.isObfuscated()) sb.append("§k");
-            if (style.isBold()) sb.append("§l");
-            if (style.isStrikethrough()) sb.append("§m");
-            if (style.isUnderlined()) sb.append("§n");
-            if (style.isItalic()) sb.append("§o");
-
-            sb.append(part);
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
-        return sb.toString();
     }
 }

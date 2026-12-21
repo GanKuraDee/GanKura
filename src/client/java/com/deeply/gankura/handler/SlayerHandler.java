@@ -10,6 +10,7 @@ import com.deeply.gankura.util.NotificationUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
@@ -17,6 +18,9 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 
 public class SlayerHandler {
+
+    // クエスト完了や Auto-Slayer 切替でサイドバーから Slayer Quest が一瞬消えた直後のドロップを拾う猶予
+    private static final long RECENT_QUEST_GRACE_MS = 10_000L;
 
     public static void handleMessage(Component message, String unformattedMsg, Minecraft client) {
         Matcher bossMatcher = ModConstants.SLAYER_BOSS_SPAWN_PATTERN.matcher(unformattedMsg);
@@ -45,10 +49,17 @@ public class SlayerHandler {
 
         Matcher dropMatcher = ModConstants.SLAYER_RARE_DROP_PATTERN.matcher(unformattedMsg);
         if (dropMatcher.matches()) {
+            // 通常モブ等も "VERY RARE DROP!" を出すため、スレイヤークエスト中または完了直後のみ扱う
+            MobVisual.SlayerType slayerType = GameState.Slayer.sidebarQuest;
+            if (slayerType == null
+                    && GameState.Slayer.lastQuest != null
+                    && GameState.Slayer.lastQuestSeenAt > 0
+                    && System.currentTimeMillis() - GameState.Slayer.lastQuestSeenAt <= RECENT_QUEST_GRACE_MS) {
+                slayerType = GameState.Slayer.lastQuest;
+            }
+            if (slayerType == null) return;
+
             MutableComponent itemComponent = extractStyledGroup(message, unformattedMsg, dropMatcher, 2, ChatFormatting.GOLD);
-            MobVisual.SlayerType slayerType = GameState.Slayer.sidebarQuest != null
-                    ? GameState.Slayer.sidebarQuest
-                    : GameState.Slayer.lastQuest;
             int count = SlayerLootStore.recordDrop(slayerType, itemComponent);
 
             if (!ModConfig.Combat.Slayer.enableSlayerDropAlerts) return;
@@ -104,8 +115,8 @@ public class SlayerHandler {
         MutableComponent result = Component.empty();
         int[] cursor = {0};
 
-        message.visit((style, part) -> {
-            if (cursor[0] >= end) return Optional.of(Boolean.TRUE);
+        message.visitWithoutResult((style, part) -> {
+            if (cursor[0] >= end) return FormattedText.STOP_ITERATION;
 
             Style currentStyle = style;
             StringBuilder buf = new StringBuilder();
@@ -132,7 +143,7 @@ public class SlayerHandler {
             if (!buf.isEmpty()) {
                 result.append(Component.literal(buf.toString()).withStyle(currentStyle));
             }
-            return cursor[0] >= end ? Optional.of(Boolean.TRUE) : Optional.empty();
+            return cursor[0] >= end ? FormattedText.STOP_ITERATION : Optional.empty();
         }, Style.EMPTY);
 
         return result;

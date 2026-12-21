@@ -1,5 +1,6 @@
 package com.deeply.gankura.data;
 
+import com.deeply.gankura.util.ScoreboardUtils;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -45,6 +46,7 @@ public final class SlayerLootStore {
     private static final String BUCKET_OTHER = "OTHER";
     // "2x Foul Flesh" のような個数接頭辞を分離して同一アイテムへ合算する
     private static final Pattern QUANTITY_PREFIX = Pattern.compile("^(\\d+)x\\s+(.+)$");
+    private static final Pattern LEGACY_QUANTITY_PREFIX = Pattern.compile("^((?:§[0-9a-fk-orA-FK-OR])*)(\\d+)x\\s+(.*)$");
 
     public static final class DropEntry {
         public final String key;
@@ -174,16 +176,15 @@ public final class SlayerLootStore {
     }
 
     private static String stripLegacy(String text) {
-        return text == null ? "" : text.replaceAll("§[0-9a-fk-orA-FK-OR]", "");
+        return ScoreboardUtils.stripColor(text);
     }
 
     /** レガシー色コード付き文字列の先頭から "2x " だけを、直後の色コードを保ったまま取り除く */
     private static String stripQuantityPrefixFromLegacy(String legacy, String digits) {
-        Pattern p = Pattern.compile("^((?:§[0-9a-fk-orA-FK-OR])*)" + Pattern.quote(digits) + "x\\s+(.*)$");
-        Matcher m = p.matcher(legacy);
-        if (!m.matches()) return legacy;
+        Matcher m = LEGACY_QUANTITY_PREFIX.matcher(legacy);
+        if (!m.matches() || !digits.equals(m.group(2))) return legacy;
         String leadingColors = m.group(1);
-        String rest = m.group(2);
+        String rest = m.group(3);
         // 残り側がすでに色コードで始まっていればそのまま、そうでなければ先頭の色を引き継ぐ
         if (rest.startsWith("§")) return rest;
         return leadingColors + rest;
@@ -194,7 +195,7 @@ public final class SlayerLootStore {
         StringBuilder sb = new StringBuilder();
         String[] lastCodes = {""};
 
-        component.visit((style, part) -> {
+        component.visitWithoutResult((style, part) -> {
             if (part.isEmpty()) return Optional.empty();
             String codes = styleToLegacyCodes(style);
             if (!codes.equals(lastCodes[0])) {

@@ -28,7 +28,7 @@ public class GolemStatusHud extends HudElement {
         }
 
         if (isPreview) {
-            displayStats = "Stage: §e4 §f(2m 30s)";
+            displayStats = "Stage: §c4 §f(2m 30s)";
         } else {
             String stage = GameState.Golem.stage;
             if (GameState.Golem.isScanning) {
@@ -37,9 +37,9 @@ public class GolemStatusHud extends HudElement {
                 double remainingTicks = Math.max(0, GameState.Golem.stage5TargetTime - GameState.Server.estimatedTicks());
 
                 if (remainingTicks > 0) {
-                    displayStats = String.format("§cStage: 5 (%.1fs)", remainingTicks / 20.0);
+                    displayStats = String.format("§4Stage: 5 (%.1fs)", remainingTicks / 20.0);
                 } else {
-                    displayStats = (!GameState.Golem.hasRisen && !"None".equals(GameState.Player.locationName)) ? "§cStage: 5 §e(Soon)" : "§cStage: 5 (Spawned)";
+                    displayStats = (!GameState.Golem.hasRisen && !"None".equals(GameState.Player.locationName)) ? "§4Stage: 5 §e(Soon)" : "§4Stage: 5 (Spawned)";
                 }
             } else {
                 String num = switch (stage) {
@@ -47,7 +47,7 @@ public class GolemStatusHud extends HudElement {
                     case ModConstants.STAGE_DORMANT -> "§71";
                     case ModConstants.STAGE_AGITATED -> "§72";
                     case ModConstants.STAGE_DISTURBED -> "§73";
-                    case ModConstants.STAGE_AWAKENING -> "§e4";
+                    case ModConstants.STAGE_AWAKENING -> "§c4";
                     default -> "§f?";
                 };
                 displayStats = "Stage: " + num;
@@ -70,7 +70,7 @@ public class GolemStatusHud extends HudElement {
             if ("None".equals(GameState.Player.locationName)) {
                 locText = "Location: §8Scanning...";
             } else if (ModConstants.STAGE_SUMMONED.equals(GameState.Golem.stage)) {
-                locText = "§cLocation: " + GameState.Player.locationName;
+                locText = "§4Location: " + GameState.Player.locationName;
             } else {
                 locText = "Location: §f" + GameState.Player.locationName;
             }

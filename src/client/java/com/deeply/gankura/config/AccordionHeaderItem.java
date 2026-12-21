@@ -38,13 +38,12 @@ public class AccordionHeaderItem extends SeparatorItem {
     }
 
     @Override
-    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTicks) {
+    protected void extractWidgetRenderState(@NotNull GuiGraphicsExtractor graphics) {
         if (this.isHovered() && !this.locked) {
             graphics.fill(this.getX(), this.getY(), this.getRight(), this.getBottom(), HOVER_COLOR);
             graphics.requestCursor(CursorTypes.POINTING_HAND);
         }
-        super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTicks);
+        super.extractWidgetRenderState(graphics);
     }
 
     @Override

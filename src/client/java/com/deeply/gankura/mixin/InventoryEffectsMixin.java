@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class InventoryEffectsMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void gankura$hideEffects(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void gankura$hideEffects(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (ModConfig.Interface.enableInventoryTweaks && ModConfig.Interface.hideInventoryEffects
                 && GameState.Server.isSkyblock()) {
             ci.cancel();

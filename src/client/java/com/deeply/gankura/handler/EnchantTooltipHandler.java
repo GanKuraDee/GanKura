@@ -138,7 +138,7 @@ public final class EnchantTooltipHandler {
         StringBuilder text = new StringBuilder();
         List<Style> styles = new ArrayList<>();
 
-        component.visit((FormattedText.StyledContentConsumer<Object>) (style, part) -> {
+        component.visitWithoutResult((style, part) -> {
             text.append(part);
             for (int i = 0; i < part.length(); i++) styles.add(style);
             return Optional.empty();

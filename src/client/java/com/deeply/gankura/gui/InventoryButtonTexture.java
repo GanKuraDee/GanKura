@@ -1,8 +1,7 @@
 package com.deeply.gankura.gui;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -34,7 +33,7 @@ public final class InventoryButtonTexture {
     public static final int INVENTORY_HEIGHT = 166;
 
     private static final int TEXTURE_SIZE = 256;
-    private static final RenderPipeline PIPELINE = RenderPipelines.GUI_TEXTURED;
+    private static final GuiPipeline PIPELINE = GuiPipeline.TEXTURED;
 
     // 画像の中での縦位置
     private static final int SWATCH_V = 0;

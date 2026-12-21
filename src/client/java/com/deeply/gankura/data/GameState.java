@@ -87,6 +87,8 @@ public class GameState {
 
         public static void reset() {
             id = "Unknown"; gametype = "Unknown"; map = "Unknown";
+            lastTimePacket = 0; lastPacketArrivalMillis = 0; lastEstimate = 0;
+            tps = 20.0; dayTime = 0;
             isClosing = false; closingTime = null;
             lastWorldJoinTime = System.currentTimeMillis();
         }
@@ -208,6 +210,7 @@ public class GameState {
             quiverArrow = null; quiverArrowCount = 0;
             fishingBait = null; fishingBaitCount = 0;
             ferocity = -1;
+            soulflow = -1; soulflowWidgetMissing = false;
             hasShownDropAlert = false; isLootScanning = false;
         }
     }
@@ -244,6 +247,9 @@ public class GameState {
         public static boolean widgetMissing = false;
         public static int eyes = 0;
         public static int playerEyes = 0;
+        // 撃破直後にタブリストの "Egg respawning" で playerEyes が 0 に戻る前に、
+        // その戦闘で置いた Eye 数を退避して Loot Quality 計算へ渡す
+        public static int lastFightPlayerEyes = 0;
         public static String type = null;
         // 撃破直後に type を null に戻すため、直後のダメージ結果で種別別 DPS を記録するための控え
         public static String lastKilledType = null;
@@ -259,7 +265,7 @@ public class GameState {
         public static String top3Name = null; public static long top3Damage = 0;
 
         public static void reset() {
-            eggState = "Scanning..."; eyes = 0; playerEyes = 0; type = null; lastKilledType = null; health = null; widgetMissing = false;
+            eggState = "Scanning..."; eyes = 0; playerEyes = 0; lastFightPlayerEyes = 0; type = null; lastKilledType = null; health = null; widgetMissing = false;
             spawnTargetTime = 0; lastChatTime = 0; fightStartTime = 0; fightEndTime = 0;
             top1Name = null; top1Damage = 0; top2Name = null; top2Damage = 0; top3Name = null; top3Damage = 0;
         }
@@ -461,12 +467,15 @@ public class GameState {
         public static MobVisual.SlayerType activeQuest = null;
         /** サイドバーに "Slayer Quest" が表示されている間の種別 (Boss slain! 等も含む) */
         public static MobVisual.SlayerType sidebarQuest = null;
-        /** 直近に検出されたスレイヤー種別 (クエスト完了直後のドロップ紐付け用) */
+        /** 直近に検出されたスレイヤー種別 (クエスト完了直後のドロップ紐付け・HUD表示用) */
         public static MobVisual.SlayerType lastQuest = null;
+        /** 最後にサイドバーでスレイヤークエストを確認した時刻(ms)。非スレイヤー時の誤検知防止に使う */
+        public static long lastQuestSeenAt = 0;
 
         public static void reset() {
             activeQuest = null;
             sidebarQuest = null;
+            lastQuestSeenAt = 0;
         }
     }
 

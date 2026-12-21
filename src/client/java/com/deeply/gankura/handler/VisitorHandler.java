@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
@@ -177,15 +178,37 @@ public final class VisitorHandler {
     private static Component coloured(Component message, int length) {
         MutableComponent name = Component.empty();
         int[] taken = {0};
+        boolean[] started = {false};
 
-        message.visit((style, part) -> {
-            int room = length - taken[0];
-            if (room <= 0) return Optional.of(Boolean.TRUE);
+        message.visitWithoutResult((style, part) -> {
+            if (taken[0] >= length) return FormattedText.STOP_ITERATION;
 
-            String piece = part.length() <= room ? part : part.substring(0, room);
-            name.append(Component.literal(piece).withStyle(style));
-            taken[0] += piece.length();
-            return Optional.empty();
+            Style currentStyle = style;
+            StringBuilder buf = new StringBuilder();
+            int len = part.length();
+            for (int i = 0; i < len && taken[0] < length; i++) {
+                char c = part.charAt(i);
+                if (c == '§' && i + 1 < len) {
+                    ChatFormatting fmt = ChatFormatting.getByCode(part.charAt(i + 1));
+                    if (fmt != null) {
+                        if (!buf.isEmpty()) {
+                            name.append(Component.literal(buf.toString()).withStyle(currentStyle));
+                            buf.setLength(0);
+                        }
+                        currentStyle = fmt == ChatFormatting.RESET ? Style.EMPTY : currentStyle.applyFormat(fmt);
+                        i++;
+                        continue;
+                    }
+                }
+                if (!started[0] && Character.isWhitespace(c)) continue;
+                started[0] = true;
+                buf.append(c);
+                taken[0]++;
+            }
+            if (!buf.isEmpty()) {
+                name.append(Component.literal(buf.toString()).withStyle(currentStyle));
+            }
+            return taken[0] >= length ? FormattedText.STOP_ITERATION : Optional.empty();
         }, Style.EMPTY);
 
         return name;

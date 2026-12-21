@@ -199,8 +199,8 @@ public class InventoryButtonEditorScreen extends Screen {
     private void select(InventoryButton button) {
         editing = button;
         if (button == null) {
-            commandBox.visible = false;
-            iconBox.visible = false;
+            commandBox.setVisible(false);
+            iconBox.setVisible(false);
             if (getFocused() == commandBox || getFocused() == iconBox) {
                 setFocused(null);
             }
@@ -213,8 +213,8 @@ public class InventoryButtonEditorScreen extends Screen {
     }
 
     private void syncInspectorBoxes(boolean keepQuery) {
-        commandBox.visible = true;
-        iconBox.visible = true;
+        commandBox.setVisible(true);
+        iconBox.setVisible(true);
         commandBox.setValue(editing.commandOrEmpty());
         iconBox.setValue(keepQuery ? iconQueryDraft : "");
         search();
@@ -239,17 +239,17 @@ public class InventoryButtonEditorScreen extends Screen {
     // -------------------------------------------------- 描画
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // 背景は extractRenderState 側でフルスクリーン暗幕＋Viewport 変換付きウィンドウを描く
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         tooltip.beginFrame();
         GanKuraUi.drawBackdrop(graphics, width, height);
 
-        int vx = viewport.toVirtualXi(mouseX);
-        int vy = viewport.toVirtualYi(mouseY);
+        int vx = viewport.toVirtualXi(graphics.mouseX());
+        int vy = viewport.toVirtualYi(graphics.mouseY());
 
         viewport.push(graphics);
         try {
@@ -263,7 +263,7 @@ public class InventoryButtonEditorScreen extends Screen {
             drawInspector(graphics, vx, vy);
 
             // EditBox (nameBox / commandBox / iconBox) はカスタム入力枠の上に重ねて描画
-            super.extractRenderState(graphics, vx, vy, partialTick);
+            super.extractRenderState(graphics);
 
             tooltip.render(graphics, font, vx, vy, BASE_WIN_W);
         } finally {

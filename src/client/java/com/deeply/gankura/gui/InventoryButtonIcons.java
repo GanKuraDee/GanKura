@@ -7,9 +7,8 @@ import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -48,7 +47,7 @@ public final class InventoryButtonIcons {
     public static final String EXTRA_PREFIX = "extra:";
     public static final String SKULL_PREFIX = "skull:";
 
-    private static final RenderPipeline PIPELINE = RenderPipelines.GUI_TEXTURED;
+    private static final GuiPipeline PIPELINE = GuiPipeline.TEXTURED;
 
     // skull は本来のアイテムより一回り小さく見えるので、少しだけ大きく描く
     private static final float SKULL_SCALE = 1.2F;

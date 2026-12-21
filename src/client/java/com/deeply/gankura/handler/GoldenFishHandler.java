@@ -127,11 +127,11 @@ public class GoldenFishHandler {
 
     // Goldfin Shard のレベル分を引いた、湧き得るようになるまでの時間
     private static long minSpawnMillis() {
-        return BASE_MIN_SPAWN_MS - SHARD_BONUS_MS * ModConfig.Fishing.goldfinShardLevel;
+        return Math.max(0L, BASE_MIN_SPAWN_MS - SHARD_BONUS_MS * ModConfig.Fishing.goldfinShardLevel);
     }
 
     private static long maxSpawnMillis() {
-        return BASE_MAX_SPAWN_MS - SHARD_BONUS_MS * ModConfig.Fishing.goldfinShardLevel;
+        return Math.max(minSpawnMillis() + 1L, BASE_MAX_SPAWN_MS - SHARD_BONUS_MS * ModConfig.Fishing.goldfinShardLevel);
     }
 
     /** 湧き得るようになるまでの残り(ミリ秒)。数えていなければ -1 */
@@ -232,7 +232,7 @@ public class GoldenFishHandler {
         if (lore == null) return false;
 
         for (net.minecraft.network.chat.Component line : lore.lines()) {
-            String text = ScoreboardUtils.stripColor(ScoreboardUtils.toLegacyString(line)).trim();
+            String text = ScoreboardUtils.stripColor(line.getString()).trim();
             if (LAVA_ROD_LORE.equals(text)) return true;
         }
         return false;

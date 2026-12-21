@@ -8,6 +8,7 @@ import com.deeply.gankura.util.ScoreboardUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
@@ -136,8 +137,8 @@ public class ForagingHandler {
         MutableComponent result = Component.empty();
         int[] cursor = {0};
 
-        message.visit((style, part) -> {
-            if (cursor[0] >= end) return Optional.of(Boolean.TRUE);
+        message.visitWithoutResult((style, part) -> {
+            if (cursor[0] >= end) return FormattedText.STOP_ITERATION;
 
             Style currentStyle = style;
             StringBuilder buf = new StringBuilder();
@@ -164,7 +165,7 @@ public class ForagingHandler {
             if (!buf.isEmpty()) {
                 result.append(Component.literal(buf.toString()).withStyle(currentStyle.withBold(true)));
             }
-            return cursor[0] >= end ? Optional.of(Boolean.TRUE) : Optional.empty();
+            return cursor[0] >= end ? FormattedText.STOP_ITERATION : Optional.empty();
         }, Style.EMPTY);
 
         return result;

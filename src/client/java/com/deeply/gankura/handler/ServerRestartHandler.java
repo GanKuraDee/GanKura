@@ -4,6 +4,7 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.util.NotificationUtils;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.scores.Scoreboard;
@@ -57,7 +58,7 @@ public class ServerRestartHandler {
                 String prefix = team.getPlayerPrefix().getString();
                 String suffix = team.getPlayerSuffix().getString();
                 // 色コード等の装飾を抜いた文字列にする
-                String unformatted = (prefix + suffix).replaceAll("§[0-9a-fk-or]", "");
+                String unformatted = ScoreboardUtils.stripColor(prefix + suffix);
 
                 Matcher m = CLOSING_PATTERN.matcher(unformatted);
                 if (m.find()) {

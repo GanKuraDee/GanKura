@@ -71,7 +71,7 @@ public enum RareDropSound {
     )),
 
     CHALLENGE_COMPLETE("Challenge Fanfare", List.of(
-            Note.of(0, () -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.90f, 1.00f)
+            Note.of(0, () -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value(), 0.90f, 1.00f)
     )),
 
     TOTEM("Totem", List.of(

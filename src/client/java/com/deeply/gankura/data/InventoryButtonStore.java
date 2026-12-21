@@ -99,7 +99,10 @@ public final class InventoryButtonStore {
 
         if (savedPresets == null) savedPresets = new LinkedHashMap<>();
         for (List<InventoryButton> preset : savedPresets.values()) {
-            if (preset != null) InventoryButtonPresets.migrateLegacyPositions(preset);
+            if (preset != null) {
+                preset.removeIf(Objects::isNull);
+                InventoryButtonPresets.migrateLegacyPositions(preset);
+            }
         }
     }
 

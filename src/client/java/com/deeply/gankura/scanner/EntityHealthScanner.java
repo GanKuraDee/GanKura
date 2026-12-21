@@ -35,13 +35,17 @@ public class EntityHealthScanner {
         ClientTickEvents.END_CLIENT_TICK.register(client -> scan(client));
     }
 
+    public static void reset() {
+        previousMagmaSpawnStatus = null;
+    }
+
     private static void scan(Minecraft client) {
         if (client.level == null || client.player == null) return;
 
         boolean isTheEnd = GameState.Server.isTheEnd();
         boolean scanGolem = isTheEnd && ModConstants.STAGE_SUMMONED.equals(GameState.Golem.stage);
 
-        boolean isSpidersDen = "Spider's Den".equals(GameState.Server.map);
+        boolean isSpidersDen = GameState.Server.isSpidersDen();
         boolean scanBroodmother = isSpidersDen && "Alive!".equals(GameState.Broodmother.stage);
         // Arachneがスポーンすると基準座標に蜘蛛の巣ブロックが出現するため、これでSpawnedを確定する。
         // Sanctuary外ではスキャンを行わない(エリア外は常にUnknown扱いとし、Sanctuary入場時に改めて判定する)
@@ -87,6 +91,7 @@ public class EntityHealthScanner {
             }
             GameState.MagmaBoss.healthLabel = null;
             GameState.MagmaBoss.inArena = false;
+            previousMagmaSpawnStatus = null;
         }
 
         if (!scanGolem && !scanBroodmother && !scanArachne && !isCrimsonIsle) return;
@@ -217,8 +222,8 @@ public class EntityHealthScanner {
     private static String findSidebarHealth(Minecraft client, Pattern pattern) {
         if (client.level == null) return null;
         for (PlayerTeam team : client.level.getScoreboard().getPlayerTeams()) {
-            String line = (team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString())
-                    .replaceAll("§[0-9a-fk-or]", "");
+            String line = ScoreboardUtils.stripColor(
+                    team.getPlayerPrefix().getString() + team.getPlayerSuffix().getString());
             Matcher m = pattern.matcher(line);
             if (m.find()) return m.group(1);
         }

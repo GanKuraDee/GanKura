@@ -408,25 +408,25 @@ public class MobVisualsScreen extends Screen {
 
     private void playClickSound() {
         if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
         }
     }
 
     // -------------------------------------------------- 描画
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // フルスクリーン背景は extractRenderState 冒頭で Viewport の外側に描画する
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         // バニラのぼかし・暗幕を使わず、画面全体へ GanKura のダークグラス背景を描く
         graphics.fillGradient(0, 0, width, height, BACKDROP_TOP, BACKDROP_BOTTOM);
 
         pendingTooltip = null;
-        int vx = viewport.toVirtualXi(mouseX);
-        int vy = viewport.toVirtualYi(mouseY);
+        int vx = viewport.toVirtualXi(graphics.mouseX());
+        int vy = viewport.toVirtualYi(graphics.mouseY());
 
         viewport.push(graphics);
 
@@ -457,7 +457,7 @@ public class MobVisualsScreen extends Screen {
         drawMobList(graphics, vx, vy);
 
         // 検索バー内の borderless EditBox だけウィジェットとして上に描画する
-        super.extractRenderState(graphics, vx, vy, partialTick);
+        super.extractRenderState(graphics);
 
         // 3. ホバーツールチップ (一定時間ホバーし続けたときだけ最前面に出す)
         if (pendingTooltip == null) {

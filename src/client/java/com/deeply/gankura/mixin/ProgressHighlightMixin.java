@@ -10,13 +10,16 @@ import com.deeply.gankura.util.TierText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -26,10 +29,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Bestiary と Attribute の枠を、達成状況で塗り分ける。
  *
  * どれが埋まっていて、どれが残っているかを、1つずつ開かずに見分けられるようにする。
- * 判定はロアの進み具合の行から取る
+ * 判定はロアの進み具合の行から取る。
+ * 26.4: スロット描画は SlotWidget#extractWidgetRenderState へ移動した
  */
-@Mixin(AbstractContainerScreen.class)
+@Mixin(SlotWidget.class)
 public class ProgressHighlightMixin {
+
+    @Shadow @Final private Slot slot;
 
     // 打ち止めの印。"Attribute Level: 10 (MAX!)" のように添えられる
     @Unique
@@ -56,31 +62,33 @@ public class ProgressHighlightMixin {
     private static final int TIER_COLOR = 0xFFFFFFFF;
 
     // アイテムより先に塗る。後から重ねると品が透けて見づらくなるので、下に敷く
-    @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void gankura$markProgress(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-                                      CallbackInfo ci) {
+    @Inject(method = "extractWidgetRenderState", at = @At("HEAD"))
+    private void gankura$markProgress(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (!this.slot.isActive()) return;
         if (!GameState.Server.isSkyblock()) return;
 
-        // 枠を描くところでは、画面の左上へ寄せる分だけ既に座標がずらしてある。
-        // ここではスロットの位置をそのまま使う
-        Integer color = gankura$colorFor(slot.getItem());
+        Integer color = gankura$colorFor(this.slot.getItem());
         if (color == null) return;
 
-        graphics.fill(slot.x, slot.y, slot.x + SLOT_SIZE, slot.y + SLOT_SIZE, HighlightColor.tint(color));
+        AbstractWidget widget = (AbstractWidget) (Object) this;
+        int x = widget.getX() + 1;
+        int y = widget.getY() + 1;
+        graphics.fill(x, y, x + SLOT_SIZE, y + SLOT_SIZE, HighlightColor.tint(color));
     }
 
     // 数字の方は読めないと困るので、アイテムを描いた後に重ねる
-    @Inject(method = "extractSlot", at = @At("TAIL"))
-    private void gankura$markTier(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-                                  CallbackInfo ci) {
+    @Inject(method = "extractWidgetRenderState", at = @At("TAIL"))
+    private void gankura$markTier(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (!this.slot.isActive()) return;
         if (!GameState.Server.isSkyblock()) return;
 
-        gankura$drawTier(graphics, slot);
+        AbstractWidget widget = (AbstractWidget) (Object) this;
+        gankura$drawTier(graphics, this.slot, widget.getX() + 1, widget.getY() + 1);
     }
 
     // 今のティアを、アイテムの個数と同じ右下の隅に出す
     @Unique
-    private void gankura$drawTier(GuiGraphicsExtractor graphics, Slot slot) {
+    private void gankura$drawTier(GuiGraphicsExtractor graphics, Slot slot, int x, int y) {
         ItemStack stack = slot.getItem();
 
         Integer tier = null;
@@ -115,7 +123,7 @@ public class ProgressHighlightMixin {
         Font font = Minecraft.getInstance().font;
         String text = String.valueOf(tier);
 
-        graphics.text(font, text, slot.x + TIER_RIGHT - font.width(text), slot.y + TIER_BOTTOM,
+        graphics.text(font, text, x + TIER_RIGHT - font.width(text), y + TIER_BOTTOM,
                 TIER_COLOR);
     }
 

@@ -62,6 +62,7 @@ public class LocationScanner {
 
             GameState.Slayer.sidebarQuest = type;
             GameState.Slayer.lastQuest = type;
+            GameState.Slayer.lastQuestSeenAt = System.currentTimeMillis();
 
             if (i + 2 < lines.size()) {
                 String statusLine = ScoreboardUtils.stripColor(lines.get(i + 2)).trim();
@@ -105,15 +106,23 @@ public class LocationScanner {
 
         GameState.Server.id = newId;
         GameState.Golem.reset();
+        GameState.Dragon.reset();
+        GameState.Broodmother.reset();
+        GameState.Arachne.reset();
         GameState.BarbarianDukeX.reset();
         GameState.Bladesoul.reset();
         GameState.MageOutlaw.reset();
         GameState.Ashfang.reset();
+        GameState.AshfangFollower.reset();
+        GameState.AshfangAcolyte.reset();
+        GameState.AshfangUnderling.reset();
         GameState.MagmaBoss.reset();
+        GameState.CrimsonDrop.reset();
         // Critter のキャプチャ進捗も Safari のインスタンス単位なので引き継がない
         GameState.CritterSafari.reset();
         GameState.Doomspiral.reset();
         // 不在計測とラッチはGameStateの外にあるため個別に消す
+        EntityHealthScanner.reset();
         EntityHighlightManager.resetCrimsonBossTracking();
     }
 }

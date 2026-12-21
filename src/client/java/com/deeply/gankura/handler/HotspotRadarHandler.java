@@ -2,6 +2,7 @@ package com.deeply.gankura.handler;
 
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.util.CurveSolver;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -37,6 +38,13 @@ public class HotspotRadarHandler {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(HotspotRadarHandler::tick);
+    }
+
+    public static void reset() {
+        pending.clear();
+        solver.clear();
+        trailTicks = 0;
+        keepTicks = 0;
     }
 
     /** ネットワークスレッドから呼ばれる。座標を控えるだけにとどめる */
@@ -93,7 +101,7 @@ public class HotspotRadarHandler {
         ItemStack held = client.player.getMainHandItem();
         if (held.isEmpty()) return false;
 
-        String name = held.getHoverName().getString().replaceAll("\u00a7[0-9a-fk-or]", "");
+        String name = ScoreboardUtils.stripColor(held.getHoverName().getString());
         return name.contains(RADAR_NAME);
     }
 }

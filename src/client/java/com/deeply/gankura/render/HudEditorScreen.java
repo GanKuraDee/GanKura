@@ -193,7 +193,9 @@ public class HudEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         // 背景の半透明暗幕
         graphics.fill(0, 0, this.width, this.height, 0x99050810);
 
@@ -271,7 +273,7 @@ public class HudEditorScreen extends Screen {
         }
         graphics.pose().popMatrix();
 
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        super.extractRenderState(graphics);
 
         if (confirmResetOpen) {
             drawResetConfirmModal(graphics, mouseX, mouseY);

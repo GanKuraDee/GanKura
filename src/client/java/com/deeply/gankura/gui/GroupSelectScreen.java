@@ -75,15 +75,15 @@ public class GroupSelectScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // フルスクリーン背景は extractRenderState 冒頭で Viewport の外側に描画する
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         GanKuraUi.drawBackdrop(graphics, width, height);
-        int vx = viewport.toVirtualXi(mouseX);
-        int vy = viewport.toVirtualYi(mouseY);
+        int vx = viewport.toVirtualXi(graphics.mouseX());
+        int vy = viewport.toVirtualYi(graphics.mouseY());
 
         viewport.push(graphics);
         GanKuraUi.drawWindowShell(graphics, winX, winY, winW, winH, 0);
@@ -137,7 +137,7 @@ public class GroupSelectScreen extends Screen {
         GanKuraUi.drawActionPill(graphics, font, cancelX, cancelY, cancelW, 18,
                 "Cancel", GanKuraUi.TEXT_SECONDARY, false, true, vx, vy);
 
-        super.extractRenderState(graphics, vx, vy, partialTick);
+        super.extractRenderState(graphics);
         viewport.pop(graphics);
     }
 

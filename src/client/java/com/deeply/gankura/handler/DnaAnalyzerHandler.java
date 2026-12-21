@@ -355,12 +355,12 @@ public final class DnaAnalyzerHandler {
     /** 名前に付いている書式の色から拾う */
     private static Colour fromStyle(Component name) {
         Colour[] found = new Colour[1];
-        name.visit((FormattedText.StyledContentConsumer<Object>) (style, text) -> {
+        name.visitWithoutResult((style, text) -> {
             if (found[0] != null || text.isBlank()) return Optional.empty();
 
             TextColor colour = style.getColor();
             if (colour != null) found[0] = fromRgb(colour.getValue());
-            return Optional.empty();
+            return found[0] != null ? FormattedText.STOP_ITERATION : Optional.empty();
         }, Style.EMPTY);
         return found[0];
     }

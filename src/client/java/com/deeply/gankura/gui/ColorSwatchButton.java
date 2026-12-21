@@ -22,7 +22,7 @@ public class ColorSwatchButton extends Button {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor graphics) {
         extractDefaultSprite(graphics);
 
         int left = getX() + 4;

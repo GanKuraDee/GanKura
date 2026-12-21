@@ -361,17 +361,17 @@ public class WaypointScreen extends Screen {
     // -------------------------------------------------- 描画
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // フルスクリーン背景は extractRenderState 冒頭で Viewport の外側に描画する
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         GanKuraUi.drawBackdrop(graphics, width, height);
         tooltip.beginFrame();
 
-        int vx = viewport.toVirtualXi(mouseX);
-        int vy = viewport.toVirtualYi(mouseY);
+        int vx = viewport.toVirtualXi(graphics.mouseX());
+        int vy = viewport.toVirtualYi(graphics.mouseY());
 
         viewport.push(graphics);
 
@@ -396,7 +396,7 @@ public class WaypointScreen extends Screen {
         drawFooter(graphics, vx, vy);
 
         // 4. EditBox ウィジェット本体を枠の上に描画
-        super.extractRenderState(graphics, vx, vy, partialTick);
+        super.extractRenderState(graphics);
 
         // 5. グループドロップダウン (EditBox より最前面に出す)
         if (groupDropdownOpen && groupEdit == GroupEdit.NONE) {

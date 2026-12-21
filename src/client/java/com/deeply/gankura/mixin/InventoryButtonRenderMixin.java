@@ -25,8 +25,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class InventoryButtonRenderMixin {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void gankura$renderInventoryButtons(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                                float partialTick, CallbackInfo ci) {
-        InventoryButtonHandler.render((AbstractContainerScreen<?>) (Object) this, graphics, mouseX, mouseY);
+    private void gankura$renderInventoryButtons(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        InventoryButtonHandler.render((AbstractContainerScreen<?>) (Object) this, graphics,
+                graphics.mouseX(), graphics.mouseY());
     }
 }

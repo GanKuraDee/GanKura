@@ -67,7 +67,7 @@ public final class PestVacuumHandler {
     // 当てはめに使った点。重なった粒を弾くために控えておく
     private static final List<Vec3> accepted = new ArrayList<>();
 
-    private static long usedMillis = 0;
+    private static volatile long usedMillis = 0;
     private static Vec3 guess = null;
     private static boolean plotMiddle = false;
 

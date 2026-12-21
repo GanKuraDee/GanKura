@@ -41,8 +41,9 @@ public class MouseCursorRestoreMixin {
                 && (now - this.gankura$lastSetScreenTime) < RAPID_REOPEN_WINDOW_MS;
         if (!this.gankura$shouldRestore) {
             // 素早い切り替えの連鎖でなければ、現在の実際のカーソル位置を新しい基準として記録する
-            this.gankura$savedX = this.minecraft.mouseHandler.xpos();
-            this.gankura$savedY = this.minecraft.mouseHandler.ypos();
+            MouseHandlerAccessor accessor = (MouseHandlerAccessor) this.minecraft.mouseHandler;
+            this.gankura$savedX = accessor.gankura$getXpos();
+            this.gankura$savedY = accessor.gankura$getYpos();
         }
         this.gankura$lastSetScreenTime = now;
     }

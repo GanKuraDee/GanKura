@@ -140,10 +140,12 @@ public final class WishingCompassHandler {
     private record Particle(Vec3 pos, long millis) {
     }
 
+    private static final int MAX_PENDING = 256;
+
     private static final Queue<Particle> pending = new ConcurrentLinkedQueue<>();
 
-    private static Trail first = null;
-    private static Trail second = null;
+    private static volatile Trail first = null;
+    private static volatile Trail second = null;
     private static Vec3 solution = null;
     private static List<Target> targets = List.of();
     private static String label = UNSURE_LABEL;
@@ -189,7 +191,7 @@ public final class WishingCompassHandler {
      * 取りこぼしても余分に控えるだけで、並びの判定は tick 側でやり直される
      */
     public static void onParticle(double x, double y, double z) {
-        if (!isEnabled() || !collecting()) return;
+        if (!isEnabled() || !collecting() || pending.size() >= MAX_PENDING) return;
 
         pending.add(new Particle(new Vec3(x, y, z), System.currentTimeMillis()));
     }
@@ -435,7 +437,7 @@ public final class WishingCompassHandler {
 
         private Vec3 head = null;
         private Vec3 previous = null;
-        private Vec3 tail = null;
+        private volatile Vec3 tail = null;
 
         private Trail(Vec3 used, long usedMillis) {
             this.used = used;

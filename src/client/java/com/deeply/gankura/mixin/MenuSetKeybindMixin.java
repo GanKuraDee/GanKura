@@ -1,18 +1,23 @@
 package com.deeply.gankura.mixin;
 
 import com.deeply.gankura.data.ModConfig;
+import net.minecraft.client.gui.components.inventory.SlotGroup;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -45,7 +50,11 @@ public abstract class MenuSetKeybindMixin {
     private static final int SET_COLUMNS = 9;
 
     @Shadow
-    protected abstract void slotClicked(Slot slot, int slotId, int mouseButton, ContainerInput containerInput);
+    @Final
+    private List<SlotGroup> slotGroups;
+
+    @Shadow
+    protected abstract void slotClicked(SlotWidget slotWidget, int slotId, int mouseButton, ContainerInput containerInput);
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void onKeyPressed(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
@@ -62,12 +71,23 @@ public abstract class MenuSetKeybindMixin {
         ItemStack carried = menu.getCarried().copy();
         ItemStack clicked = slot.getItem().copy();
 
-        slotClicked(slot, slotIndex, 0, ContainerInput.PICKUP);
+        SlotWidget widget = gankura$findSlotWidget(slot);
+        slotClicked(widget, slotIndex, 0, ContainerInput.PICKUP);
 
         // 送るものは送った上で、拾った扱いになった手元の見た目だけ元に戻す
         menu.setCarried(carried);
         slot.set(clicked);
         cir.setReturnValue(true);
+    }
+
+    @Unique
+    private SlotWidget gankura$findSlotWidget(Slot target) {
+        for (SlotGroup group : this.slotGroups) {
+            for (SlotWidget widget : group.children()) {
+                if (widget.slot() == target) return widget;
+            }
+        }
+        return null;
     }
 
     private static int resolveTargetSlot(String title, int keyCode) {

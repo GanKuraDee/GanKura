@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class HuntingBoxPanelMixin {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void gankura$renderShardValues(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                           float partialTick, CallbackInfo ci) {
-        HuntingBoxPanel.render((AbstractContainerScreen<?>) (Object) this, graphics, mouseX, mouseY);
+    private void gankura$renderShardValues(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        HuntingBoxPanel.render((AbstractContainerScreen<?>) (Object) this, graphics,
+                graphics.mouseX(), graphics.mouseY());
     }
 }

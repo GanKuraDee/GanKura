@@ -25,7 +25,7 @@ public final class TooltipText {
         StringBuilder text = new StringBuilder();
         List<Style> styles = new ArrayList<>();
 
-        line.visit((FormattedText.StyledContentConsumer<Object>) (style, part) -> {
+        line.visitWithoutResult((style, part) -> {
             text.append(part);
             for (int i = 0; i < part.length(); i++) styles.add(style);
             return Optional.empty();

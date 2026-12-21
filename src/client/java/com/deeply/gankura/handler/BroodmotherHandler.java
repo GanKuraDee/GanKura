@@ -12,8 +12,6 @@ import net.minecraft.ChatFormatting;
 
 import java.util.List;
 import java.util.Set;
-import java.util.Timer;
-import java.util.TimerTask;
 import java.util.regex.Matcher;
 
 public class BroodmotherHandler {
@@ -26,6 +24,7 @@ public class BroodmotherHandler {
 
 
     public static void processTabList(List<String> lines) {
+        if (!GameState.Server.isSpidersDen()) return;
         for (String line : lines) {
             Matcher bmMatcher = ModConstants.BROODMOTHER_PATTERN.matcher(line);
             if (bmMatcher.find()) {
@@ -78,15 +77,10 @@ public class BroodmotherHandler {
                 long seconds = (System.currentTimeMillis() - GameState.Broodmother.stage4StartTime) / 1000;
 
                 if (ModConfig.Combat.SpidersDen.showBroodmotherStage4Duration) {
-                    new Timer().schedule(new TimerTask() {
-                        @Override
-                        public void run() {
-                            client.execute(() -> {
-                                Component durationText = Component.literal(String.format("§aBroodmother Stage 4 Duration: %dm %ds", seconds / 60, seconds % 60));
-                                NotificationUtils.sendSystemChat(client, durationText);
-                            });
-                        }
-                    }, 100);
+                    NotificationUtils.runAfterTicks(2, () -> {
+                        Component durationText = Component.literal(String.format("§aBroodmother Stage 4 Duration: %dm %ds", seconds / 60, seconds % 60));
+                        NotificationUtils.sendSystemChat(client, durationText);
+                    });
                 }
             }
             GameState.Broodmother.stage4StartTime = 0;

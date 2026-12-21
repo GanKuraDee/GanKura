@@ -6,10 +6,13 @@ import com.deeply.gankura.util.TierText;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,10 +23,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * 所持数はロアの "Owned: 72 Shards" にしか書かれておらず、
  * 1つずつカーソルを合わせないと分からない。
- * アイテムの個数と同じ右下の隅に出して、一覧のまま見比べられるようにする
+ * アイテムの個数と同じ右下の隅に出して、一覧のまま見比べられるようにする。
+ * 26.4: スロット描画は SlotWidget#extractWidgetRenderState へ移動した
  */
-@Mixin(AbstractContainerScreen.class)
+@Mixin(SlotWidget.class)
 public class HuntingBoxCountMixin {
+
+    @Shadow @Final private Slot slot;
 
     // 題は "(1/7) Hunting Box" のようにページ数が頭に付く
     @Unique
@@ -44,22 +50,26 @@ public class HuntingBoxCountMixin {
     private static final int THOUSAND = 1000;
 
     // 数字は読めないと意味が無いので、アイテムを描いた後に重ねる
-    @Inject(method = "extractSlot", at = @At("TAIL"))
-    private void gankura$markShardsOwned(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-                                         CallbackInfo ci) {
+    @Inject(method = "extractWidgetRenderState", at = @At("TAIL"))
+    private void gankura$markShardsOwned(GuiGraphicsExtractor graphics, CallbackInfo ci) {
+        if (!this.slot.isActive()) return;
         if (!ModConfig.Interface.enableHuntingBoxTweaks || !ModConfig.Interface.showShardsOwned) return;
         if (!GameState.Server.isSkyblock()) return;
 
-        Screen screen = (Screen) (Object) this;
-        if (!screen.getTitle().getString().contains(MENU_TITLE)) return;
+        Minecraft client = Minecraft.getInstance();
+        Screen screen = client.gui.screen();
+        if (screen == null || !screen.getTitle().getString().contains(MENU_TITLE)) return;
 
-        Integer owned = TierText.shardsOwned(slot.getItem());
+        Integer owned = TierText.shardsOwned(this.slot.getItem());
         if (owned == null) return;
 
-        Font font = Minecraft.getInstance().font;
+        AbstractWidget widget = (AbstractWidget) (Object) this;
+        int x = widget.getX() + 1;
+        int y = widget.getY() + 1;
+        Font font = client.font;
         String text = gankura$shorten(owned);
 
-        graphics.text(font, text, slot.x + COUNT_RIGHT - font.width(text), slot.y + COUNT_BOTTOM,
+        graphics.text(font, text, x + COUNT_RIGHT - font.width(text), y + COUNT_BOTTOM,
                 COUNT_COLOR);
     }
 

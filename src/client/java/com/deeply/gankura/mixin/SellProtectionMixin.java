@@ -1,6 +1,7 @@
 package com.deeply.gankura.mixin;
 
 import com.deeply.gankura.handler.SellProtection;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -16,9 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AbstractContainerScreen.class)
 public class SellProtectionMixin {
 
-    @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V",
+    @Inject(method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V",
             at = @At("HEAD"), cancellable = true)
-    private void gankura$preventRareSell(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo ci) {
+    private void gankura$preventRareSell(SlotWidget slotWidget, int slotId, int button, ContainerInput input, CallbackInfo ci) {
+        Slot slot = slotWidget != null ? slotWidget.slot() : null;
         AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
         if (SellProtection.shouldBlock(screen.getMenu(), slot, input)) ci.cancel();
     }

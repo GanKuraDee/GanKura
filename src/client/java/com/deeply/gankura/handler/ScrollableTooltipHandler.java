@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
@@ -79,7 +80,8 @@ public final class ScrollableTooltipHandler {
     private static Slot hoveredSlot(Screen screen) {
         if (!(screen instanceof AbstractContainerScreen<?>)) return null;
 
-        return ((ContainerScreenAccessor) screen).gankura$getHoveredSlot();
+        SlotWidget hovered = ((ContainerScreenAccessor) screen).gankura$getHoveredSlot();
+        return hovered != null ? hovered.slot() : null;
     }
 
     private static void reset() {

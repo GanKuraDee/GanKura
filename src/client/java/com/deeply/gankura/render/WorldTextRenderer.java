@@ -443,13 +443,13 @@ public class WorldTextRenderer {
         if (ModConstants.STAGE_DORMANT.equals(stage)
                 || ModConstants.STAGE_AGITATED.equals(stage)
                 || ModConstants.STAGE_DISTURBED.equals(stage)) {
-            return new GolemAnchor(renderPos, 0xFFFFFFFF);
+            return new GolemAnchor(renderPos, 0xFFAAAAAA);
         }
         if (ModConstants.STAGE_AWAKENING.equals(stage)) {
-            return new GolemAnchor(renderPos, 0xFFFFFF55);
+            return new GolemAnchor(renderPos, 0xFFFF5555);
         }
         if (ModConstants.STAGE_SUMMONED.equals(stage)) {
-            return new GolemAnchor(renderPos, 0xFFFF5555);
+            return new GolemAnchor(renderPos, 0xFFAA0000);
         }
         return null;
     }
@@ -472,20 +472,20 @@ public class WorldTextRenderer {
             double remainingTicks = Math.max(0, GameState.Golem.stage5TargetTime - estimatedServerTime);
 
             if (remainingTicks > 0) {
-                textToRender = String.format("§c§lGOLEM §c(%.1fs)", remainingTicks / 20.0);
+                textToRender = String.format("§4§lGOLEM §4(%.1fs)", remainingTicks / 20.0);
             } else {
                 textToRender = (!GameState.Golem.hasRisen && !"None".equals(GameState.Player.locationName))
-                        ? "§c§lGOLEM §e(Soon)" : "§c§lGOLEM §c(Spawned)";
+                        ? "§4§lGOLEM §e(Soon)" : "§4§lGOLEM §4(Spawned)";
             }
         } else if (ModConstants.STAGE_AWAKENING.equals(stage)) {
-            textToRender = "§e§lGOLEM";
+            textToRender = "§c§lGOLEM";
             if (GameState.Golem.stage4StartTime > 0) {
                 long secs = (System.currentTimeMillis() - GameState.Golem.stage4StartTime) / 1000;
                 String col = secs >= 480 ? "§c" : (secs >= 240 ? "§e" : "§f");
                 textToRender += String.format(" %s(%dm %ds)", col, secs / 60, secs % 60);
             }
         } else {
-            textToRender = "§f§lGOLEM";
+            textToRender = "§7§lGOLEM";
         }
 
         renderGizmoLabel(textToRender, anchor.pos(), anchor.argb());

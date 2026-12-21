@@ -2,10 +2,10 @@ package com.deeply.gankura.mixin;
 
 import com.deeply.gankura.handler.DnaAnalyzerHandler;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -24,13 +24,14 @@ public class DnaAnalyzerClickMixin {
     // 中クリックの押下番号
     private static final int MIDDLE_BUTTON = 2;
 
-    @Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
-    private void gankura$onDnaAnalyzerClick(Slot slot, int slotId, int buttonNum, ContainerInput input,
+    @Inject(method = "slotClicked(Lnet/minecraft/client/gui/components/inventory/SlotWidget;IILnet/minecraft/world/inventory/ContainerInput;)V", at = @At("HEAD"), cancellable = true)
+    private void gankura$onDnaAnalyzerClick(SlotWidget slotWidget, int slotId, int buttonNum, ContainerInput input,
                                             CallbackInfo ci) {
         Screen screen = (Screen) (Object) this;
         if (!DnaAnalyzerHandler.inMenu(screen.getTitle().getString())) return;
 
-        if (DnaAnalyzerHandler.blocksClick(slotId)) {
+        int resolvedSlotId = slotWidget != null ? slotWidget.slot().index : slotId;
+        if (DnaAnalyzerHandler.blocksClick(resolvedSlotId)) {
             ci.cancel();
             return;
         }
@@ -41,6 +42,6 @@ public class DnaAnalyzerClickMixin {
 
         ci.cancel();
         client.gameMode.handleContainerInput(((AbstractContainerScreen<?>) screen).getMenu().containerId,
-                slotId, MIDDLE_BUTTON, ContainerInput.CLONE, client.player);
+                resolvedSlotId, MIDDLE_BUTTON, ContainerInput.CLONE, client.player);
     }
 }

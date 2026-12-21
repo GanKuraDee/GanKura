@@ -27,16 +27,9 @@ public class LavaTextureMixin {
     private void gankura$lavaAsWater(FluidState state, CallbackInfoReturnable<FluidModel> cir) {
         if (!LavaTextureHandler.replacing()) return;
 
-        // 流れている溶岩は流れている水に合わせる
-        FluidState water;
-        if (state.getType() == Fluids.LAVA) {
-            water = Fluids.WATER.defaultFluidState();
-        } else if (state.getType() == Fluids.FLOWING_LAVA) {
-            water = Fluids.FLOWING_WATER.defaultFluidState();
-        } else {
-            return;
-        }
+        // 26.4: Fluids.FLOWING_LAVA / FLOWING_WATER が廃止され Fluids.LAVA / WATER に統合された
+        if (state.getType() != Fluids.LAVA) return;
 
-        cir.setReturnValue(((FluidStateModelSet) (Object) this).get(water));
+        cir.setReturnValue(((FluidStateModelSet) (Object) this).get(Fluids.WATER.defaultFluidState()));
     }
 }
