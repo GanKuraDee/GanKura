@@ -6,8 +6,11 @@ import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.render.EntityHighlightManager;
 import com.deeply.gankura.scanner.BeeNestScanner;
 import com.deeply.gankura.scanner.CorpseScanner;
+import com.deeply.gankura.scanner.EntityHealthScanner;
 import com.deeply.gankura.scanner.RareDropScanner;
+import com.deeply.gankura.scanner.TabListScanner;
 import com.deeply.gankura.util.NotificationUtils;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -21,7 +24,10 @@ public class NetworkHandler {
         // サーバー参加・移動時の処理
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             GameState.resetAll();
+            TabListScanner.reset();
+            EntityHealthScanner.reset();
             PetHandler.reset();
+            RagnarockHandler.reset();
             // Nether ボスの不在計測・ラッチは GameState の外にあるため個別にリセットする。
             // これを消さないとエリアを入り直しても前回のスキャン結果が残り、
             // Unknown ではなく Spawned/Killed から始まってしまう
@@ -29,6 +35,9 @@ public class NetworkHandler {
             // 見つけていた Floor Drop はワールドが変わると意味を成さないので捨てる
             FloorDropHandler.reset();
             BeeNestScanner.reset();
+            CorpseScanner.reset();
+            CorpseProfitHandler.reset();
+            HotspotRadarHandler.reset();
             // 割り出した Wishing Compass の目標はロビーごとに変わるので、ワールドが変わったら捨てる
             WishingCompassHandler.reset();
             // 視点の固定は庭の中だけの話なので、ワールドが変わったら解く
@@ -56,7 +65,7 @@ public class NetworkHandler {
 
             // messageはMojang環境ではComponentクラスとなりますが、getString()はそのまま使用可能です
             String msg = message.getString();
-            String unformattedMsg = msg.replaceAll("§[0-9a-fk-or]", "");
+            String unformattedMsg = ScoreboardUtils.stripColor(msg);
             Minecraft client = Minecraft.getInstance();
 
             // 2. プレイヤーの発言はここで止める。

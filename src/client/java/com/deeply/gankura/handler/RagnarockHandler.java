@@ -106,6 +106,19 @@ public final class RagnarockHandler {
         ClientTickEvents.END_CLIENT_TICK.register(RagnarockHandler::tick);
     }
 
+    public static void reset() {
+        lastHeldAt = 0;
+        lastHeldStrength = 0;
+        casting = false;
+        clickedAt = 0;
+        castStartTick = 0;
+        castConfirmed = false;
+        lastClickTick = -1;
+        cooldownUntil = 0;
+        ticksHeard = 0;
+        lastCancelAt = 0;
+    }
+
     private static void tick(Minecraft client) {
         if (client.player == null) return;
         ItemStack held = client.player.getMainHandItem();

@@ -18,6 +18,9 @@ import java.util.regex.Matcher;
 
 public class SlayerHandler {
 
+    // クエスト完了や Auto-Slayer 切替でサイドバーから Slayer Quest が一瞬消えた直後のドロップを拾う猶予
+    private static final long RECENT_QUEST_GRACE_MS = 10_000L;
+
     public static void handleMessage(Component message, String unformattedMsg, Minecraft client) {
         Matcher bossMatcher = ModConstants.SLAYER_BOSS_SPAWN_PATTERN.matcher(unformattedMsg);
         if (bossMatcher.matches()) {
@@ -45,10 +48,17 @@ public class SlayerHandler {
 
         Matcher dropMatcher = ModConstants.SLAYER_RARE_DROP_PATTERN.matcher(unformattedMsg);
         if (dropMatcher.matches()) {
+            // 通常モブ等も "VERY RARE DROP!" を出すため、スレイヤークエスト中または完了直後のみ扱う
+            MobVisual.SlayerType slayerType = GameState.Slayer.sidebarQuest;
+            if (slayerType == null
+                    && GameState.Slayer.lastQuest != null
+                    && GameState.Slayer.lastQuestSeenAt > 0
+                    && System.currentTimeMillis() - GameState.Slayer.lastQuestSeenAt <= RECENT_QUEST_GRACE_MS) {
+                slayerType = GameState.Slayer.lastQuest;
+            }
+            if (slayerType == null) return;
+
             MutableComponent itemComponent = extractStyledGroup(message, unformattedMsg, dropMatcher, 2, ChatFormatting.GOLD);
-            MobVisual.SlayerType slayerType = GameState.Slayer.sidebarQuest != null
-                    ? GameState.Slayer.sidebarQuest
-                    : GameState.Slayer.lastQuest;
             int count = SlayerLootStore.recordDrop(slayerType, itemComponent);
 
             if (!ModConfig.Combat.Slayer.enableSlayerDropAlerts) return;

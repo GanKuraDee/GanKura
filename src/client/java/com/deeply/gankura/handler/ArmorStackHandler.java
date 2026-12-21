@@ -1,11 +1,9 @@
 package com.deeply.gankura.handler;
 
 import com.deeply.gankura.data.GameState;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.network.chat.TextColor;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,8 +30,8 @@ public class ArmorStackHandler {
 
     // ★変更: 引数を Component message に変更し、太字検知ロジックを追加
     public static void handleActionBar(Component message) {
-        String formattedMsg = toLegacyString(message);
-        String unformattedMsg = formattedMsg.replaceAll("§[0-9a-fk-or]", "");
+        String formattedMsg = ScoreboardUtils.toLegacyString(message);
+        String unformattedMsg = ScoreboardUtils.stripColor(formattedMsg);
 
         boolean hasArmorInfo = false;
         if (unformattedMsg.contains("ᝐ") || unformattedMsg.contains("⁑") || unformattedMsg.contains("⚶") || unformattedMsg.contains("҉") || unformattedMsg.contains("Ѫ")) {
@@ -81,38 +79,9 @@ public class ArmorStackHandler {
         }
     }
 
-    // Componentオブジェクトから色コード(§)を復元するメソッド
-    private static String toLegacyString(Component text) {
-        StringBuilder sb = new StringBuilder();
-        text.visit((style, part) -> {
-            TextColor color = style.getColor();
-            if (color != null) {
-                // Yarnの .getRgb() は .getValue() に
-                Integer rgb = color.getValue();
-                for (ChatFormatting f : ChatFormatting.values()) {
-                    // 26.2: ChatFormatting.isColor()/getColor()/getChar() 廃止。TextColor.fromLegacyFormat() 経由で取得
-                    TextColor legacy = TextColor.fromLegacyFormat(f);
-                    if (legacy != null && legacy.getValue() == rgb) {
-                        sb.append(f);
-                        break;
-                    }
-                }
-            }
-            if (style.isObfuscated()) sb.append("§k");
-            if (style.isBold()) sb.append("§l");
-            if (style.isStrikethrough()) sb.append("§m");
-            if (style.isUnderlined()) sb.append("§n");
-            if (style.isItalic()) sb.append("§o");
-
-            sb.append(part);
-            return java.util.Optional.empty();
-        }, Style.EMPTY);
-        return sb.toString();
-    }
-
     // 指定した文字列の直前が太字(§l)かどうかを判定するメソッド
     private static boolean isBoldAt(String formattedMsg, String targetUnformatted) {
-        String unformatted = formattedMsg.replaceAll("§[0-9a-fk-or]", "");
+        String unformatted = ScoreboardUtils.stripColor(formattedMsg);
         int targetIdx = unformatted.indexOf(targetUnformatted);
         if (targetIdx == -1) return false;
 
@@ -121,10 +90,10 @@ public class ArmorStackHandler {
 
         for (int i = 0; i < formattedMsg.length(); i++) {
             if (formattedMsg.charAt(i) == '§' && i + 1 < formattedMsg.length()) {
-                char code = formattedMsg.charAt(i + 1);
-                if (code == 'l' || code == 'L') isBold = true;
+                char code = Character.toLowerCase(formattedMsg.charAt(i + 1));
+                if (code == 'l') isBold = true;
                     // 色コード(0-9, a-f)やリセット(r)が来ると太字は解除される仕様
-                else if ((code >= '0' && code <= '9') || (code >= 'a' && code <= 'f') || code == 'r' || code == 'R') {
+                else if ((code >= '0' && code <= '9') || (code >= 'a' && code <= 'f') || code == 'r') {
                     isBold = false;
                 }
                 i++;

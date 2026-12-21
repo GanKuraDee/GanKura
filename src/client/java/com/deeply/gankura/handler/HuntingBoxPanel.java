@@ -9,6 +9,7 @@ import com.deeply.gankura.mixin.ContainerScreenAccessor;
 import com.deeply.gankura.util.CoinText;
 import com.deeply.gankura.util.PanelBox;
 import com.deeply.gankura.util.TierText;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
@@ -77,6 +78,8 @@ public final class HuntingBoxPanel {
     // 中身が変わるまでは、前に調べた一覧を使い回す
     private static AbstractContainerMenu cachedMenu;
     private static int cachedState;
+    private static int cachedPriceRev = -1;
+    private static int cachedShardRev = -1;
     private static AttributeCostSort cachedSort;
     private static List<Entry> cachedEntries = List.of();
 
@@ -102,7 +105,8 @@ public final class HuntingBoxPanel {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
 
-            ScreenMouseEvents.allowMouseClick(screen).register((ignored, event) -> !clicked(event.x(), event.y()));
+            ScreenMouseEvents.allowMouseClick(screen).register((ignored, event) ->
+                    event.input() != InputConstants.MOUSE_BUTTON_LEFT || !clicked(event.x(), event.y()));
         });
     }
 
@@ -169,11 +173,19 @@ public final class HuntingBoxPanel {
 
         AbstractContainerMenu menu = client.player.containerMenu;
         int state = menu.getStateId();
+        int priceRev = ItemPrices.revision();
+        int shardRev = AttributeShards.revision();
 
-        if (menu == cachedMenu && state == cachedState && sort == cachedSort) return cachedEntries;
+        if (menu == cachedMenu && state == cachedState
+                && priceRev == cachedPriceRev && shardRev == cachedShardRev
+                && sort == cachedSort) {
+            return cachedEntries;
+        }
 
         cachedMenu = menu;
         cachedState = state;
+        cachedPriceRev = priceRev;
+        cachedShardRev = shardRev;
         cachedSort = sort;
         cachedEntries = read(menu, sort);
         return cachedEntries;

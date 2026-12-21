@@ -17,7 +17,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -28,7 +29,7 @@ public class CrimsonDropHandler {
     private static final int MAX_SCAN_DURATION = 1200;
     // 同じボスから複数ドロップしたときに全件拾えるよう、1件目で打ち切らず検出済み UUID で重複を防ぐ
     private static final int MAX_SEEN_UUIDS = 256;
-    private static final Set<UUID> seenArmorStands = new HashSet<>();
+    private static final Set<UUID> seenArmorStands = new LinkedHashSet<>();
 
     // 撃破メッセージ "{BOSS} DOWN!" の検知に使うボス名。
     // リスポーンタイマーはドロップの設定と無関係に動かす必要があるため、ドロップ一覧とは別に持つ
@@ -94,6 +95,7 @@ public class CrimsonDropHandler {
         }
 
         String killedBoss = GameState.CrimsonDrop.killedBoss;
+        List<CrimsonRareDrop> trackedNameDrops = nameMatchedDrops(killedBoss);
         AABB scanBox = client.player.getBoundingBox().inflate(30.0);
 
         for (Entity entity : client.level.getEntitiesOfClass(ArmorStand.class, scanBox, e -> true)) {
@@ -126,7 +128,7 @@ public class CrimsonDropHandler {
 
             // アイテム名による判定。"Hot Kuudra Key" が "Kuudra Key" に埋もれないよう、
             // 長い名前から順に照合する
-            for (CrimsonRareDrop drop : nameMatchedDrops(killedBoss)) {
+            for (CrimsonRareDrop drop : trackedNameDrops) {
                 if (nameStr.contains(drop.itemName())) {
                     rememberArmorStand(armorStand.getUUID());
                     drop.increment();
@@ -139,7 +141,11 @@ public class CrimsonDropHandler {
 
     private static void rememberArmorStand(UUID uuid) {
         if (seenArmorStands.size() >= MAX_SEEN_UUIDS) {
-            seenArmorStands.clear();
+            Iterator<UUID> it = seenArmorStands.iterator();
+            if (it.hasNext()) {
+                it.next();
+                it.remove();
+            }
         }
         seenArmorStands.add(uuid);
     }

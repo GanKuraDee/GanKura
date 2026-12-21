@@ -4,6 +4,7 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.data.ModConstants;
 import com.deeply.gankura.util.NotificationUtils;
+import com.deeply.gankura.util.ScoreboardUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -155,7 +156,7 @@ public final class MineshaftHandler {
             Component customName = stand.getCustomName();
             if (customName == null) continue;
 
-            String plain = customName.getString().replaceAll("§[0-9a-fk-or]", "").trim();
+            String plain = ScoreboardUtils.stripColor(customName.getString()).trim();
             if (!ModConstants.containsIgnoreCase(plain, PORTAL_LABEL_KEYWORD)) continue;
 
             double distSqr = stand.position().distanceToSqr(playerPos);

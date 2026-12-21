@@ -18,7 +18,8 @@ import net.minecraft.world.phys.AABB;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -29,7 +30,7 @@ public class RareDropScanner {
     private static final int MAX_SCAN_DURATION = 1200; // 60秒間スキャン
     // 同じボスから複数ドロップしたときに全件拾えるよう、1件目で打ち切らず検出済み UUID で重複を防ぐ
     private static final int MAX_SEEN_UUIDS = 256;
-    private static final Set<UUID> seenArmorStands = new HashSet<>();
+    private static final Set<UUID> seenArmorStands = new LinkedHashSet<>();
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> scan(client));
@@ -124,7 +125,11 @@ public class RareDropScanner {
 
     private static void rememberArmorStand(UUID uuid) {
         if (seenArmorStands.size() >= MAX_SEEN_UUIDS) {
-            seenArmorStands.clear();
+            Iterator<UUID> it = seenArmorStands.iterator();
+            if (it.hasNext()) {
+                it.next();
+                it.remove();
+            }
         }
         seenArmorStands.add(uuid);
     }

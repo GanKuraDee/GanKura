@@ -2,6 +2,7 @@ package com.deeply.gankura.data;
 
 import com.deeply.gankura.util.JsonFetch;
 import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -9,6 +10,7 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * シャードの名前から、Bazaar での ID を引く。
@@ -26,15 +28,30 @@ public final class AttributeShards {
     private static final String SHARDS_URL =
             "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/attribute_shards.json";
 
+    private static final long RETRY_COOLDOWN_MS = 60_000;
+
     private static volatile Map<String, String> idsByName = Map.of();
-    private static final AtomicBoolean asked = new AtomicBoolean();
+    private static volatile boolean loaded = false;
+    private static volatile long lastAttempt = 0;
+    private static volatile boolean lastFailed = false;
+    private static final AtomicBoolean fetching = new AtomicBoolean();
+    private static final AtomicInteger revision = new AtomicInteger();
 
     private AttributeShards() {
     }
 
+    /** 対応表の更新番号。取得が完了すると増える */
+    public static int revision() {
+        return revision.get();
+    }
+
     /** 分からなければ null。初めて聞かれたときは、裏で対応表を取りに行く */
     public static String idOf(String shardName) {
-        if (asked.compareAndSet(false, true)) JsonFetch.run(AttributeShards::fetch);
+        if (!loaded && System.currentTimeMillis() - lastAttempt >= RETRY_COOLDOWN_MS
+                && fetching.compareAndSet(false, true)) {
+            lastAttempt = System.currentTimeMillis();
+            JsonFetch.run(AttributeShards::fetch);
+        }
 
         return idsByName.get(shardName);
     }
@@ -44,10 +61,14 @@ public final class AttributeShards {
             if (reader == null) throw new IOException(SHARDS_URL + " is gone");
 
             idsByName = read(reader);
+            loaded = true;
+            lastFailed = false;
+            revision.incrementAndGet();
         } catch (Exception e) {
-            // 次に聞かれたときにもう一度取りに行く
-            asked.set(false);
-            LOGGER.warn("Could not read the shard names: {}", e.toString());
+            if (!lastFailed) LOGGER.warn("Could not read the shard names: {}", e.toString());
+            lastFailed = true;
+        } finally {
+            fetching.set(false);
         }
     }
 
@@ -79,8 +100,14 @@ public final class AttributeShards {
         reader.beginObject();
         while (reader.hasNext()) {
             switch (reader.nextName()) {
-                case "bazaarName" -> id = reader.nextString();
-                case "displayName" -> name = reader.nextString();
+                case "bazaarName" -> {
+                    if (reader.peek() == JsonToken.STRING) id = reader.nextString();
+                    else reader.skipValue();
+                }
+                case "displayName" -> {
+                    if (reader.peek() == JsonToken.STRING) name = reader.nextString();
+                    else reader.skipValue();
+                }
                 default -> reader.skipValue();
             }
         }

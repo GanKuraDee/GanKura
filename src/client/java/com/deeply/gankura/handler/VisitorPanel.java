@@ -4,6 +4,7 @@ import com.deeply.gankura.data.GameState;
 import com.deeply.gankura.data.ModConfig;
 import com.deeply.gankura.mixin.ContainerScreenAccessor;
 import com.deeply.gankura.util.PanelBox;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.ChatFormatting;
@@ -60,7 +61,8 @@ public final class VisitorPanel {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
 
-            ScreenMouseEvents.allowMouseClick(screen).register((ignored, event) -> !clicked(event.x(), event.y()));
+            ScreenMouseEvents.allowMouseClick(screen).register((ignored, event) ->
+                    event.input() != InputConstants.MOUSE_BUTTON_LEFT || !clicked(event.x(), event.y()));
         });
     }
 

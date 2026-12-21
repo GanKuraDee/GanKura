@@ -100,7 +100,7 @@ public class FloorDropHandler {
 
     private static void tick(Minecraft client) {
         if (!isActive() || client.level == null || client.player == null) {
-            if (!pending.isEmpty() || !nodes.isEmpty()) reset();
+            if (!pending.isEmpty() || !nodes.isEmpty() || !dismissed.isEmpty()) reset();
             return;
         }
 
