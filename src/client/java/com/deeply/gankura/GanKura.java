@@ -7,6 +7,7 @@ import com.deeply.gankura.handler.CrimsonDropHandler;
 import com.deeply.gankura.handler.FishingBobberTracker;
 import com.deeply.gankura.handler.FloorDropHandler;
 import com.deeply.gankura.handler.GoldenFishHandler;
+import com.deeply.gankura.handler.EndDarkModeHandler;
 import com.deeply.gankura.handler.LavaTextureHandler;
 import com.deeply.gankura.handler.HotspotAreaHandler;
 import com.deeply.gankura.handler.HotspotRadarHandler;
@@ -131,6 +132,7 @@ public class GanKura implements ClientModInitializer {
         ScrollableTooltipHandler.register();
         WishingCompassHandler.register();
         LavaTextureHandler.register();
+        EndDarkModeHandler.register();
         // 開発中の一時的な機能。配布ビルドには入っていないので、あるときだけ読み込む
         DevHooks.load();
 

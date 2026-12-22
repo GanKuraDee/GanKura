@@ -65,6 +65,8 @@ public final class ConfigGroups {
         GROUP_OF.put("gankura.config.combat.theEnd.dragonSpawnAlerts", "gankura.config.combat.theEnd.sep.spawnTitleFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.showDragonDpsChat", "gankura.config.combat.theEnd.sep.dragonChatFolder");
         GROUP_OF.put("gankura.config.combat.theEnd.showDragonLootQualityChat", "gankura.config.combat.theEnd.sep.dragonChatFolder");
+        GROUP_OF.put("gankura.config.combat.theEnd.enableEndDarkMode", "gankura.config.combat.theEnd.sep.endDarkModeFolder");
+        GROUP_OF.put("gankura.config.combat.theEnd.endDarkModeDarkness", "gankura.config.combat.theEnd.sep.endDarkModeFolder");
         GROUP_OF.put("gankura.config.combat.spidersDen.showBroodmotherStatusHud", "gankura.config.combat.spidersDen.sep.broodmotherSection");
         GROUP_OF.put("gankura.config.combat.spidersDen.enableStage4Title", "gankura.config.combat.spidersDen.sep.broodmotherStage4Folder");
         GROUP_OF.put("gankura.config.combat.spidersDen.enableStage4Sound", "gankura.config.combat.spidersDen.sep.broodmotherStage4Folder");
@@ -305,6 +307,7 @@ public final class ConfigGroups {
         PARENT.put("gankura.config.combat.theEnd.sep.spawnTitleFolder", "gankura.config.combat.theEnd.sep.dragonSection");
         ALL.add("gankura.config.combat.theEnd.sep.dragonChatFolder");
         PARENT.put("gankura.config.combat.theEnd.sep.dragonChatFolder", "gankura.config.combat.theEnd.sep.dragonSection");
+        ALL.add("gankura.config.combat.theEnd.sep.endDarkModeFolder");
         ALL.add("gankura.config.combat.spidersDen.sep.broodmotherSection");
         ALL.add("gankura.config.combat.spidersDen.sep.broodmotherStage4Folder");
         PARENT.put("gankura.config.combat.spidersDen.sep.broodmotherStage4Folder", "gankura.config.combat.spidersDen.sep.broodmotherSection");
