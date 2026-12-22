@@ -418,6 +418,16 @@ public final class ModConfig {
             @ConfigEntry(id = "showDragonLootQualityChat", translation = "gankura.config.combat.theEnd.showDragonLootQualityChat")
             @Comment(value = "Shows loot quality in chat.", translation = "gankura.config.combat.theEnd.showDragonLootQualityChat.desc")
             public static boolean showDragonLootQualityChat = true;
+
+            @ConfigEntry(id = "enableEndDarkMode", translation = "gankura.config.combat.theEnd.enableEndDarkMode")
+            @Comment(value = "Darkens blocks while in The End, like a Dark Mode resource pack.", translation = "gankura.config.combat.theEnd.enableEndDarkMode.desc")
+            public static boolean enableEndDarkMode = false;
+
+            @ConfigEntry(id = "endDarkModeDarkness", translation = "gankura.config.combat.theEnd.endDarkModeDarkness")
+            @Comment(value = "How much to darken blocks in The End (%).", translation = "gankura.config.combat.theEnd.endDarkModeDarkness.desc")
+            @ConfigOption.Slider
+            @ConfigOption.Range(min = 20, max = 85)
+            public static int endDarkModeDarkness = 65;
         }
 
         @Category(value = "spidersDen")
