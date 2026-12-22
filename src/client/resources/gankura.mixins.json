@@ -41,6 +41,8 @@
 		"SignInputMixin",
 		"LavaTextureMixin",
 		"LavaFogMixin",
+		"EndDarkModeModelMixin",
+		"EndDarkModeBlockColorsMixin",
 		"FireOverlayMixin",
 		"SlotHighlightMixin",
 		"HeldSlotSyncMixin",
